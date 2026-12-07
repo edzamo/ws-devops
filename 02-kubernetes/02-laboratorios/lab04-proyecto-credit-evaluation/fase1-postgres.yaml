@@ -1,0 +1,74 @@
+# Lab 04 · Fase 1 · La bóveda: PostgreSQL con datos que sobreviven.
+# Temas: 10 (Service), 12 (volúmenes), 14 (Secrets), 15 (recursos), 16 (StatefulSet), 19 (probes).
+#
+# El Secret "postgres-credenciales" NO está en este archivo: lo creas por comando (ver README, fase 1),
+# para que la contraseña nunca quede en Git.
+
+# --- Service "headless" (clusterIP: None) ------------------------------------------------------
+# Un StatefulSet necesita un Service sin IP propia: el DNS apunta directo al Pod (postgres-0.postgres).
+# Los clientes igual usan el nombre corto: postgres:5432
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: lab04
+spec:
+  clusterIP: TODO            # el valor que convierte al Service en "headless"
+  selector:
+    app: TODO                # el label de los Pods de Postgres
+  ports:
+    - port: 5432
+---
+# --- StatefulSet: la réplica con nombre y disco propios -------------------------------------------
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: lab04
+spec:
+  serviceName: TODO          # el nombre del Service headless de arriba
+  replicas: 1                # una sola: Postgres no se escala sumando réplicas (ver preguntas)
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          # Las 3 variables que espera la imagen oficial (POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD)
+          # vienen TODAS del Secret. Una sola instrucción carga todas sus claves como variables:
+          envFrom:
+            - TODO:                          # pista: secretRef
+                name: TODO                   # el nombre del Secret que creaste por comando
+          env:
+            # Postgres no acepta un disco "sucio" (con lost+found): usa una subcarpeta del volumen.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - containerPort: 5432
+          # ¿Postgres ya acepta conexiones? Mientras diga que no, el Service no le manda tráfico.
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"']
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          volumeMounts:
+            - name: datos                     # debe coincidir con el nombre del volumeClaimTemplate
+              mountPath: TODO                 # donde Postgres guarda sus datos (mira PGDATA)
+
+  # El "molde de disco": por cada réplica, Kubernetes crea un PVC llamado <nombre>-<statefulset>-<n>
+  # (aquí: datos-postgres-0). Si el Pod muere, el nuevo postgres-0 se conecta al MISMO disco.
+  volumeClaimTemplates:
+    - metadata:
+        name: datos
+      spec:
+        accessModes: [TODO]                   # un solo nodo lee y escribe (disco de bloque)
+        resources:
+          requests:
+            storage: 1Gi

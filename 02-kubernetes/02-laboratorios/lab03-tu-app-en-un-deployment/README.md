@@ -269,4 +269,4 @@ kubectl delete namespace lab03
 minikube image rm hola-banco:1.0 hola-banco:2.0    # opcional
 ```
 
-Siguiente: **Lab 04 · Una imagen, muchos entornos** (namespaces, ConfigMap y Secret).
+Siguiente: **[Lab 04 · Proyecto: poc-credit-evaluation en Minikube](../lab04-proyecto-credit-evaluation/)**.

@@ -312,4 +312,4 @@ Todo lo demás (Deployments, StatefulSets, autoescalado, GitOps) es este mismo b
 └── 02-laboratorios/        ← ejercicios prácticos, de junior a senior (ver su README)
 ```
 
-**Siguiente paso:** laboratorio de Minikube con `poc-credit-evaluation` (Angular + 2 Quarkus + Postgres): Deployments, Services, ConfigMap, Secret, StatefulSet con PVC, probes en `/q/health` e Ingress.
+**Siguiente paso:** [Lab 04 · Proyecto poc-credit-evaluation en Minikube](02-laboratorios/lab04-proyecto-credit-evaluation/) (Angular + 2 Quarkus + Postgres): StatefulSet con PVC, ConfigMap, Secret, probes en `/q/health`, Ingress y despliegues sin caídas.

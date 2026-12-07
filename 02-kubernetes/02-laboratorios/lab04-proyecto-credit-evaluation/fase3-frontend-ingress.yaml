@@ -1,0 +1,106 @@
+# Lab 04 · Fase 3 · La puerta del banco: Angular + Ingress.
+# Temas: 13 (ConfigMap como archivo), 23-24 (Ingress).
+#
+# EL PROBLEMA: la imagen de Angular trae fija, desde que se compiló, la URL "http://localhost:8080".
+# El navegador del cliente intentaría llamar a SU PROPIA máquina en el puerto 8080 y fallaría.
+#
+# LA SOLUCIÓN DE ESTE LAB (sin reconstruir la imagen): reemplazar la configuración de nginx con un
+# ConfigMap que, al servir los .js, cambia "http://localhost:8080" por "" (vacío). Así Angular llama a
+# "/v1/credit-evaluations": al MISMO dominio de donde vino la página, y el Ingress lo manda al orquestador.
+
+# --- La nueva configuración de nginx (este bloque es nginx, no Kubernetes: viene completo) ----------
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ux-nginx
+  namespace: lab04
+data:
+  default.conf: |                     # la clave será el NOMBRE del archivo dentro del contenedor
+    server {
+        listen 80;
+        root /usr/share/nginx/html;
+        index index.html;
+
+        # Reescribe la URL fija de la API mientras envía los .js al navegador
+        sub_filter 'http://localhost:8080' '';
+        sub_filter_once off;
+        sub_filter_types application/javascript;
+
+        location / { try_files $uri $uri/ /index.html; }        # rutas de Angular (SPA)
+        location = /index.html { add_header Cache-Control "no-cache"; }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mms-ux
+  namespace: lab04
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: mms-ux
+  template:
+    metadata:
+      labels:
+        app: mms-ux
+    spec:
+      containers:
+        - name: web
+          image: TODO        # edzamo13/austro-mms-ux-credit-evaluation@sha256:<digest>
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet: { path: /, port: 80 }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 64Mi }
+          # El ConfigMap entra como ARCHIVO: se monta encima de la carpeta de configuración de nginx.
+          volumeMounts:
+            - name: TODO                  # el nombre del volumen de abajo
+              mountPath: TODO             # la CARPETA donde nginx busca default.conf (pista: Dockerfile.frontend del pipeline)
+      volumes:
+        - name: nginx-conf
+          configMap:
+            name: TODO                    # el ConfigMap de arriba
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mms-ux
+  namespace: lab04
+spec:
+  selector:
+    app: mms-ux
+  ports:
+    - port: 80
+      targetPort: 80
+---
+# --- Ingress: un solo punto de entrada, dos destinos -------------------------------------------------
+#   http://<minikube ip>/v1/...  → orquestador (la API)
+#   http://<minikube ip>/...     → frontend (todo lo demás)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: credit-evaluation
+  namespace: lab04
+spec:
+  ingressClassName: nginx             # el Ingress Controller que activaste con el addon
+  rules:
+    - http:
+        paths:
+          - path: TODO                # la ruta de la API
+            pathType: Prefix
+            backend:
+              service:
+                name: TODO
+                port:
+                  number: TODO
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: TODO
+                port:
+                  number: TODO
