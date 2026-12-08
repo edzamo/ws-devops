@@ -17,28 +17,16 @@ La teoría está en [01-documentation](../01-documentation/). Aquí se **practic
 
 ## Plan de laboratorios
 
-| Lab | Nivel | Ejercicio | Qué practicas | Temas | Estado |
-| --- | --- | --- | --- | --- | --- |
-| [01](lab01-primer-pod/) | Junior | **Tu primer Pod** | Imperativo vs. declarativo, `describe`, `logs`, `exec`, `port-forward`, Pod efímero, diagnosticar `ImagePullBackOff` | 01-04, 06 | ✅ |
-| [02](lab02-labels-y-selectores/) | Junior | **Labels y selectores** | Etiquetar, filtrar, Service que elige por labels, el Pod intruso | 05, 10, 22 | 🟡 En curso |
-| 03 | Junior | De Docker a Kubernetes | Construir **tu** Dockerfile `hello world`, cargarlo en Minikube y correrlo como Pod | 01-docker, 04 | ⬜ |
-| 04 | Junior | ReplicaSet y autorreparación | Matar Pods y ver cómo vuelven; escalar | 07-08 | ⬜ |
-| 05 | Junior | Deployment: versiones sin corte | Rolling update de tu imagen v1 → v2 (`hello world 2.0`) y rollback | 11 | ⬜ |
-| 06 | Junior | Services y DNS | ClusterIP, NodePort, balanceo entre réplicas, Service sin endpoints | 10 | ⬜ |
-| 07 | Junior | Namespaces y cuotas | Entornos `dev`/`qa`, ResourceQuota, LimitRange, DNS entre namespaces | 09 | ⬜ |
-| 08 | Semi-senior | Traducir un docker-compose | Tu compose **nginx + redis** → Deployments + Services | 10-11 | ⬜ |
-| 09 | Semi-senior | ConfigMap y Secret | Misma imagen en dev y prod con distinta configuración | 13-14 | ⬜ |
-| 10 | Semi-senior | Volúmenes | `emptyDir` compartido y PVC que sobrevive al Pod | 12 | ⬜ |
-| 11 | Semi-senior | Postgres con estado | Tu compose de **Postgres** → StatefulSet + Secret + PVC | 16 | ⬜ |
-| 12 | Semi-senior | Recursos y autoescalado | Provocar `OOMKilled`, generar carga y ver al HPA escalar | 15, 11 | ⬜ |
-| 13 | Semi-senior | Probes | Romper y arreglar liveness/readiness; ver el efecto en el Service | 19 | ⬜ |
-| 14 | Semi-senior | Jobs y CronJobs | Respaldo programado de Postgres con `pg_dump` | 20-21 | ⬜ |
-| 15 | Senior | Clúster multinodo | Anti-affinity, taints/tolerations, `drain` de un nodo sin corte | 17 | ⬜ |
-| 16 | Senior | DaemonSet | Agente en cada nodo; agregar un nodo y verlo aparecer | 18 | ⬜ |
-| 17 | Senior | Ingress | Dominios y rutas con TLS para dos servicios | 22-24 | ⬜ |
-| 18 | Senior | Cambios y drift | `edit`/`patch`, detectar drift con `diff`, Kustomize `dev`/`prod` | 25, 03 | ⬜ |
-| 19 | Proyecto | **poc-credit-evaluation en Minikube** | Angular + 2 Quarkus desde Docker Hub (por digest), ConfigMap, Secret, probes en `/q/health`, Ingress | Todos | ⬜ |
-| 20 | Proyecto | Simulacro de incidente | El profesor rompe el sistema; tú diagnosticas y explicas la causa raíz | Todos | ⬜ |
+Son **4 laboratorios**: tres de fundamentos y un proyecto real que junta todo lo demás. El plan original tenía 8; tras el lab 03 se fusionaron los labs 04-08 en el proyecto. La columna "En la nube" dice qué cambia cuando lo mismo corre en EKS, AKS o GKE.
+
+| Lab | Nivel | Ejercicio | Qué practicas | Temas | En la nube (EKS · AKS · GKE) | Estado |
+| --- | --- | --- | --- | --- | --- | --- |
+| [01](lab01-primer-pod/) | Junior | **Tu primer Pod** | Imperativo vs. declarativo, `describe`, `logs`, `exec`, `port-forward`, Pod efímero, diagnosticar `ImagePullBackOff` | 01-04, 06 | Igual; solo cambia el contexto de `kubectl` | ✅ |
+| [02](lab02-labels-y-selectores/) | Junior | **Labels y selectores** | Varios objetos en un YAML, filtrar, Service que elige por labels, el Pod intruso, label vs. annotation | 05, 10, 22 | Igual; los labels alimentan costos y políticas | ✅ |
+| [03](lab03-tu-app-en-un-deployment/) | Junior | **Tu app en un Deployment** | Tu imagen `hello world` cargada en Minikube → Deployment de 3 réplicas: matar Pods (autorreparación), escalar, Service + DNS, rolling update v1 → v2 y rollback | 01-docker, 07-08, 10-11 | La imagen viene de ECR / ACR / Artifact Registry | ✅ (Service con balanceo, rolling update y rollback se practican en el lab 04) |
+| [04](lab04-proyecto-credit-evaluation/) | Semi-senior → Senior | **Proyecto: poc-credit-evaluation en Minikube** (5 fases) | Postgres con StatefulSet + PVC + Secret fuera de Git; 2 Quarkus desde Docker Hub por digest con ConfigMap, Secret y probes en `/q/health`; Angular + Ingress (y su URL horneada en la imagen); rolling update medido bajo carga, apagado ordenado y rollback; simulacro de incidente | Todos (10-16, 19, 23-24) | BD gestionada (RDS / Azure Database / Cloud SQL), Secrets Manager / Key Vault / Secret Manager, ALB / Application Gateway / GKE Gateway + WAF | ⬜ |
+
+**Para profundizar después (opcionales):** HPA con metrics-server, ResourceQuota, CronJob de respaldo, Ingress con TLS, clúster multinodo con affinity/taints (17), DaemonSet (18), `edit`/`patch`, drift y Kustomize (25).
 
 Leyenda: ⬜ pendiente · 🟡 en curso · ✅ aprobado en revisión
 

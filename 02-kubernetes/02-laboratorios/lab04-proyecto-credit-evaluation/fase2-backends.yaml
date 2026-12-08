@@ -1,0 +1,126 @@
+# Lab 04 · Fase 2 · Los backends: dos Quarkus desde Docker Hub, configurados desde afuera.
+# Temas: 10 (Services), 11 (Deployments), 13 (ConfigMaps), 14 (Secrets), 15 (recursos), 19 (probes).
+#
+# Las imágenes van por DIGEST (@sha256:...), no por tag: el digest es inmutable, así que lo que se
+# escaneó en el pipeline es exactamente lo que corre aquí. Los digests están en el README de 05-devsecops.
+
+# --- ConfigMap: lo que cambia entre entornos y NO es secreto ---------------------------------------
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: orquestador-config
+  namespace: lab04
+data:
+  # Quarkus lee estas variables (mira su application.properties en el README de la fase 2).
+  # Pista: en Kubernetes, "localhost" es el propio Pod. Los otros servicios se llaman por el nombre de su Service.
+  DB_URL: TODO               # jdbc:postgresql://<service>:<puerto>/credit_evaluation_db
+  RISK_SERVICE_URL: TODO     # http://<service>:<puerto>
+---
+# --- Mock de riesgo ----------------------------------------------------------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ms-risk-mock
+  namespace: lab04
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ms-risk-mock
+  template:
+    metadata:
+      labels:
+        app: ms-risk-mock
+    spec:
+      containers:
+        - name: app
+          image: TODO        # edzamo13/austro-ms-risk-mock-credit-evaluation@sha256:<digest>
+          env:
+            - name: QUARKUS_HTTP_PORT
+              value: "8081"  # entre comillas: en "env" todos los valores son texto
+          ports:
+            - containerPort: 8081
+          # Quarkus trae los 3 endpoints de salud listos (extensión smallrye-health):
+          #   /q/health/started · /q/health/live · /q/health/ready
+          startupProbe:                  # Java tarda en arrancar: hasta 3 s x 40 intentos = 2 min de gracia
+            httpGet: { path: TODO, port: 8081 }
+            periodSeconds: 3
+            failureThreshold: 40
+          readinessProbe:                # ¿listo para recibir tráfico?
+            httpGet: { path: TODO, port: 8081 }
+            periodSeconds: 5
+          livenessProbe:                 # ¿sigue vivo? (si no, Kubernetes lo reinicia)
+            httpGet: { path: TODO, port: 8081 }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 192Mi }
+            limits: { memory: 384Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ms-risk-mock
+  namespace: lab04
+spec:
+  selector:
+    app: ms-risk-mock
+  ports:
+    - port: 8081
+      targetPort: 8081
+---
+# --- Orquestador: el que habla con el frontend, con el mock y con Postgres ---------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ms-orchestrator
+  namespace: lab04
+spec:
+  replicas: 2                # dos réplicas: si una cae (o se actualiza), la otra atiende
+  selector:
+    matchLabels:
+      app: ms-orchestrator
+  template:
+    metadata:
+      labels:
+        app: ms-orchestrator
+    spec:
+      containers:
+        - name: app
+          image: TODO        # edzamo13/austro-ms-orchestrator-credit-evaluation@sha256:<digest>
+          # Todas las claves del ConfigMap como variables de entorno:
+          envFrom:
+            - configMapRef:
+                name: TODO
+          # Usuario y contraseña de la BD: del MISMO Secret que usa Postgres, clave por clave.
+          # Quarkus espera DB_USERNAME y DB_PASSWORD; el Secret las tiene como POSTGRES_USER y POSTGRES_PASSWORD.
+          env:
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: TODO
+                  key: TODO
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: TODO
+                  key: TODO
+          ports:
+            - containerPort: 8080
+          # TODO: las 3 probes, igual que en el mock pero en el puerto 8080.
+
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          # TODO (fase 4): aquí agregarás "lifecycle" para el apagado ordenado. No lo toques todavía.
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ms-orchestrator
+  namespace: lab04
+spec:
+  selector:
+    app: TODO
+  ports:
+    - port: 8080
+      targetPort: 8080
