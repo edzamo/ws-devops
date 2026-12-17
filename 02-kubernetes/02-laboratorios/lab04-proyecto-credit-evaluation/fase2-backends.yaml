@@ -13,8 +13,8 @@ metadata:
 data:
   # Quarkus lee estas variables (mira su application.properties en el README de la fase 2).
   # Pista: en Kubernetes, "localhost" es el propio Pod. Los otros servicios se llaman por el nombre de su Service.
-  DB_URL: TODO               # jdbc:postgresql://<service>:<puerto>/credit_evaluation_db
-  RISK_SERVICE_URL: TODO     # http://<service>:<puerto>
+  DB_URL: jdbc:postgresql://postgres:5432/credit_evaluation_db   # "postgres" = nombre del Service
+  RISK_SERVICE_URL: http://ms-risk-mock:8081
 ---
 # --- Mock de riesgo ----------------------------------------------------------------------------------
 apiVersion: apps/v1
@@ -34,7 +34,7 @@ spec:
     spec:
       containers:
         - name: app
-          image: TODO        # edzamo13/austro-ms-risk-mock-credit-evaluation@sha256:<digest>
+          image: edzamo13/austro-ms-risk-mock-credit-evaluation@sha256:d2fd5c780f98ab60dd56113fcdb1ffe7c50c8209094a1f99102e7c75808e1fb4
           env:
             - name: QUARKUS_HTTP_PORT
               value: "8081"  # entre comillas: en "env" todos los valores son texto
@@ -43,14 +43,14 @@ spec:
           # Quarkus trae los 3 endpoints de salud listos (extensión smallrye-health):
           #   /q/health/started · /q/health/live · /q/health/ready
           startupProbe:                  # Java tarda en arrancar: hasta 3 s x 40 intentos = 2 min de gracia
-            httpGet: { path: TODO, port: 8081 }
+            httpGet: { path: /q/health/started, port: 8081 }
             periodSeconds: 3
             failureThreshold: 40
           readinessProbe:                # ¿listo para recibir tráfico?
-            httpGet: { path: TODO, port: 8081 }
+            httpGet: { path: /q/health/ready, port: 8081 }
             periodSeconds: 5
           livenessProbe:                 # ¿sigue vivo? (si no, Kubernetes lo reinicia)
-            httpGet: { path: TODO, port: 8081 }
+            httpGet: { path: /q/health/live, port: 8081 }
             periodSeconds: 10
           resources:
             requests: { cpu: 100m, memory: 192Mi }
@@ -86,28 +86,36 @@ spec:
     spec:
       containers:
         - name: app
-          image: TODO        # edzamo13/austro-ms-orchestrator-credit-evaluation@sha256:<digest>
+          image: edzamo13/austro-ms-orchestrator-credit-evaluation@sha256:799ed5833887a2c8093474b02741613dd57b6dab7e869483e2abe136d617c3da
           # Todas las claves del ConfigMap como variables de entorno:
           envFrom:
             - configMapRef:
-                name: TODO
+                name: orquestador-config
           # Usuario y contraseña de la BD: del MISMO Secret que usa Postgres, clave por clave.
           # Quarkus espera DB_USERNAME y DB_PASSWORD; el Secret las tiene como POSTGRES_USER y POSTGRES_PASSWORD.
           env:
             - name: DB_USERNAME
               valueFrom:
                 secretKeyRef:
-                  name: TODO
-                  key: TODO
+                  name: postgres-credenciales
+                  key: POSTGRES_USER
             - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: TODO
-                  key: TODO
+                  name: postgres-credenciales
+                  key: POSTGRES_PASSWORD
           ports:
             - containerPort: 8080
-          # TODO: las 3 probes, igual que en el mock pero en el puerto 8080.
-
+          startupProbe:
+            httpGet: { path: /q/health/started, port: 8080 }
+            periodSeconds: 3
+            failureThreshold: 40
+          readinessProbe:
+            httpGet: { path: /q/health/ready, port: 8080 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /q/health/live, port: 8080 }
+            periodSeconds: 10
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { memory: 512Mi }
@@ -120,7 +128,7 @@ metadata:
   namespace: lab04
 spec:
   selector:
-    app: TODO
+    app: ms-orchestrator
   ports:
     - port: 8080
       targetPort: 8080

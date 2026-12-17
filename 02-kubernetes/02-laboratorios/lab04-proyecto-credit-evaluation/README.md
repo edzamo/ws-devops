@@ -35,6 +35,147 @@ Aquí ya no hay ejercicios sueltos: cada pieza nueva aparece **porque el sistema
 | Orquestador (API) | `edzamo13/austro-ms-orchestrator-credit-evaluation` | 8080 | ConfigMap, Deployment ×2, Service |
 | Frontend | `edzamo13/austro-mms-ux-credit-evaluation` | 80 | ConfigMap (nginx), Deployment ×2, Service, Ingress |
 
+### Diagrama 1 · Arquitectura de la solución: Pods, puertos y quién balancea a quién
+
+Se lee de izquierda a derecha, siguiendo una petición. Cada flecha lleva el **puerto** por el que viaja. Las cajas redondeadas son **Pods** (lo que de verdad corre); las rectangulares son **Services** (nombre fijo + balanceo); las líneas punteadas son **configuración** que el Pod lee al arrancar.
+
+```mermaid
+flowchart LR
+    U(["👤 Cliente<br/>navegador"])
+
+    subgraph NODE["🖥️ Nodo minikube · IP 192.168.49.2"]
+        direction LR
+
+        subgraph NSI["namespace ingress-nginx"]
+            IC(["Pod ingress-nginx-controller<br/>escucha :80 del nodo"])
+        end
+
+        subgraph NS["namespace lab04"]
+            direction LR
+            ING{{"Ingress credit-evaluation<br/>class: nginx<br/>/v1 ➜ ms-orchestrator:8080<br/>/ ➜ mms-ux:80"}}
+
+            subgraph WEB["Frontend · Deployment mms-ux · replicas: 2"]
+                SUX["Service mms-ux<br/>ClusterIP · 80 ➜ 80"]
+                UX1(["Pod mms-ux #1<br/>nginx :80"])
+                UX2(["Pod mms-ux #2<br/>nginx :80"])
+            end
+
+            subgraph API["API · Deployment ms-orchestrator · replicas: 2"]
+                SOR["Service ms-orchestrator<br/>ClusterIP · 8080 ➜ 8080"]
+                OR1(["Pod orchestrator #1<br/>Quarkus :8080"])
+                OR2(["Pod orchestrator #2<br/>Quarkus :8080"])
+            end
+
+            subgraph RISK["Riesgo · Deployment ms-risk-mock · replicas: 1"]
+                SRK["Service ms-risk-mock<br/>ClusterIP · 8081 ➜ 8081"]
+                RK1(["Pod risk-mock<br/>Quarkus :8081"])
+            end
+
+            subgraph DATA["Datos · StatefulSet postgres · replicas: 1"]
+                SPG["Service postgres<br/>headless · 5432"]
+                PG0(["Pod postgres-0<br/>:5432"])
+                PVC[("PVC datos-postgres-0<br/>1 Gi · RWO")]
+            end
+
+            CMUX[/"ConfigMap ux-nginx"/]
+            CMOR[/"ConfigMap orquestador-config"/]
+            SEC[/"Secret postgres-credenciales"/]
+        end
+    end
+
+    U -->|"HTTP :80"| IC
+    IC -.->|"lee las reglas"| ING
+    IC -->|"ruta /  ·  :80"| SUX
+    IC -->|"ruta /v1  ·  :8080"| SOR
+    SUX -->|"balancea"| UX1 & UX2
+    SOR -->|"balancea"| OR1 & OR2
+    OR1 & OR2 -->|"HTTP :8081"| SRK
+    SRK --> RK1
+    OR1 & OR2 -->|"JDBC :5432"| SPG
+    SPG --> PG0
+    PG0 --- PVC
+
+    CMUX -.->|"archivo default.conf"| UX1 & UX2
+    CMOR -.->|"DB_URL · RISK_SERVICE_URL"| OR1 & OR2
+    SEC -.->|"DB_USERNAME · DB_PASSWORD"| OR1 & OR2
+    SEC -.->|"POSTGRES_*"| PG0
+
+    classDef pod fill:#e6f4ea,stroke:#3c8d5a
+    classDef svc fill:#e8f0fe,stroke:#4a6fa5
+    classDef cfg fill:#fdf2e3,stroke:#c98a2b
+    class IC,UX1,UX2,OR1,OR2,RK1,PG0 pod
+    class SUX,SOR,SRK,SPG,ING svc
+    class CMUX,CMOR,SEC,PVC cfg
+```
+
+**Cómo leerlo como arquitecto:**
+
+| Tramo | Quién llama | A quién | Puerto | Objeto que lo resuelve | Balanceo |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Navegador | Ingress Controller | 80 | Addon `ingress` de Minikube (en la nube: un balanceador) | — |
+| 2 | Ingress Controller | Frontend | 80 | Regla `/` del Ingress → Service `mms-ux` | Entre **2** Pods |
+| 3 | Ingress Controller | API | 8080 | Regla `/v1` del Ingress → Service `ms-orchestrator` | Entre **2** Pods, solo los READY |
+| 4 | Orquestador | Mock de riesgo | 8081 | Service `ms-risk-mock` (DNS `ms-risk-mock`) | **1** Pod: es un punto único de falla |
+| 5 | Orquestador | Postgres | 5432 | Service headless `postgres` → `postgres-0` | Sin balanceo: **1** sola BD |
+
+- **Solo hay una puerta hacia afuera:** el Ingress. Los cuatro Services son `ClusterIP` y no se ven desde fuera del clúster.
+- **`port` y `targetPort`:** `80 ➜ 80` significa "el Service recibe en el 80 y entrega al 80 del contenedor". Aquí coinciden, pero pueden ser distintos.
+- **Detalle fino:** en la práctica, ingress-nginx usa el Service para **descubrir** las IPs de los Pods y luego les envía el tráfico **directo**. Por eso en el dibujo el balanceo aparece "a través" del Service.
+- **Puntos únicos de falla:** el mock de riesgo (1 réplica), Postgres (1 réplica) y el **único nodo**. En producción: 2+ réplicas, BD gestionada con réplica en otra zona y nodos en 3 zonas (ver [lab 05](../lab05-teoria-scheduling-jobs-y-parches/), parte 1).
+
+### Diagrama 2 · Una evaluación de crédito, paso a paso (diagrama de secuencia UML)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Cliente (navegador)
+    participant I as Ingress (nginx)
+    participant UX as mms-ux (nginx)
+    participant O as ms-orchestrator
+    participant R as ms-risk-mock
+    participant DB as postgres-0
+
+    C->>I: GET /
+    I->>UX: ruta "/" → Service mms-ux
+    UX-->>C: index.html + .js (sub_filter borra "http://localhost:8080")
+    Note over C: Angular ahora llama a "/v1/..." en el MISMO dominio: sin CORS
+
+    C->>I: POST /v1/credit-evaluations {cedula, monto, años, salario}
+    I->>O: ruta "/v1" → Service ms-orchestrator (a una de las 2 réplicas READY)
+    O->>R: consulta el riesgo (RISK_SERVICE_URL)
+    R-->>O: score de riesgo
+    O->>DB: INSERT evaluación (DB_URL + usuario y clave del Secret)
+    DB-->>O: OK
+    O-->>C: {"finalStatus": "APROBADO" | "RECHAZADO"}
+```
+
+### Diagrama 3 · Las tres probes de un Quarkus (diagrama de estados)
+
+```mermaid
+stateDiagram-v2
+    [*] --> Arrancando: el Pod se crea
+    Arrancando --> Arrancando: startupProbe falla<br/>(hasta 40 × 3 s = 2 min de gracia)
+    Arrancando --> Reiniciado: se agota el plazo
+    Arrancando --> Listo: startupProbe OK<br/>(/q/health/started)
+
+    Listo --> NoListo: readinessProbe falla<br/>(ej. la BD se cayó)
+    NoListo --> Listo: readinessProbe OK otra vez
+    note right of NoListo
+        Sigue Running, 0 reinicios,
+        pero el Service NO le manda tráfico
+    end note
+
+    Listo --> Reiniciado: livenessProbe falla<br/>(el proceso se colgó)
+    NoListo --> Reiniciado: livenessProbe falla
+    Reiniciado --> Arrancando: Kubernetes reinicia el contenedor
+```
+
+| Probe | Pregunta | Si falla | Endpoint de Quarkus |
+| --- | --- | --- | --- |
+| `startupProbe` | ¿Ya terminó de arrancar? | Espera; solo reinicia si se agota el plazo. Mientras tanto, las otras dos no corren | `/q/health/started` |
+| `readinessProbe` | ¿Puede atender clientes **ahora**? | **No reinicia**: lo saca del Service | `/q/health/ready` (incluye la BD) |
+| `livenessProbe` | ¿Sigue vivo? | **Reinicia** el contenedor | `/q/health/live` (sin la BD) |
+
 Los **digests** de las tres imágenes están en la tabla "Resultado: imágenes publicadas" de [05-devsecops-microservicios/README.md](../../../05-devsecops-microservicios/README.md). Úsalos así: `imagen@sha256:<digest>`.
 
 ## Cómo trabajamos este lab
@@ -236,6 +377,8 @@ curl -s http://$IP/v1/credit-evaluations                             # la API po
 
 ## Fase 4 · Operar: actualizar sin cerrar la sucursal
 
+> **Opcional.** La sección de Minikube se cerró el 2026-12-17 con las fases 1-3. Esta fase y la 5 quedan como práctica extra: el rolling update y el rollback se retoman en EKS.
+
 **Problema de negocio:** el negocio pide "cero caídas al desplegar". Vamos a medirlo, no a suponerlo.
 
 Aquí entra lo que quedó pendiente del lab 03: rolling update y rollback, ahora con una aplicación de verdad.
@@ -298,6 +441,8 @@ kubectl rollout history deploy/ms-orchestrator -n lab04
 ---
 
 ## Fase 5 · Simulacro de incidente
+
+> **Opcional** (ver la nota de la fase 4).
 
 No hay nada que preparar. Con todo funcionando, el profesor rompe **algo** en tu namespace, sin decirte qué, y te reporta el síntoma como lo haría un usuario del banco: "la página de créditos no funciona".
 

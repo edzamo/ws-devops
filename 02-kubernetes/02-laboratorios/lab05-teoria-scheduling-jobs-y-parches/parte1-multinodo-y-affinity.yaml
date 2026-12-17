@@ -1,0 +1,176 @@
+# Lab 05 · Parte 1 · ¿En QUÉ NODO corre cada Pod? (tema 17)
+#
+# Escenario: el mismo sistema del lab 04, pero ahora en un clúster de 3 nodos, como en producción.
+# Kubernetes elige el nodo de cada Pod con un componente llamado "scheduler". Aquí le damos reglas:
+#
+#   multinodo        (control plane)
+#   multinodo-m02    zona-a · disco=ssd · taint dedicado=base-de-datos:NoSchedule   ← nodo SOLO para la BD
+#   multinodo-m03    zona-b
+#
+# Las etiquetas y el taint de los nodos se ponen por comando (ver README, parte 1).
+# Las probes, el ConfigMap y el Secret son los mismos del lab 04: aquí se omiten para enfocarnos en el scheduling.
+
+# =====================================================================================================
+# 1) ORQUESTADOR: 3 réplicas REPARTIDAS. Si se cae un nodo o una zona, la API sigue atendiendo.
+# =====================================================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ms-orchestrator
+  namespace: lab05
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: ms-orchestrator
+  template:
+    metadata:
+      labels:
+        app: ms-orchestrator           # este label lo usan las reglas de abajo para "contar" réplicas
+    spec:
+      # --- topologySpreadConstraints: REPARTIR de forma equilibrada (la forma recomendada) ------------
+      topologySpreadConstraints:
+        - maxSkew: 1                               # diferencia máxima de réplicas entre zonas (ej. 2 y 1 está bien; 3 y 0 no)
+          topologyKey: topology.kubernetes.io/zone # "lugar" = zona. Con kubernetes.io/hostname sería "nodo"
+          whenUnsatisfiable: ScheduleAnyway        # si no se puede, igual lo programa (DoNotSchedule lo dejaría Pending)
+          labelSelector:
+            matchLabels:
+              app: ms-orchestrator                 # qué Pods se cuentan para medir el equilibrio
+      affinity:
+        # --- podAntiAffinity: "LEJOS de" otros Pods ----------------------------------------------------
+        podAntiAffinity:
+          # "preferred" = PREFERENCIA (intenta cumplirla). "required" = OBLIGATORIA (si no puede, Pending).
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100                          # 1-100: cuánto pesa esta preferencia frente a otras
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: ms-orchestrator           # lejos de... otras réplicas de MÍ MISMO
+                topologyKey: kubernetes.io/hostname  # "lejos" = en otro NODO
+          # "IgnoredDuringExecution": la regla solo se mira al CREAR el Pod. Si después cambian las
+          # etiquetas del nodo, el Pod que ya corre no se mueve.
+      containers:
+        - name: app
+          image: edzamo13/austro-ms-orchestrator-credit-evaluation@sha256:799ed5833887a2c8093474b02741613dd57b6dab7e869483e2abe136d617c3da
+          ports:
+            - containerPort: 8080
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }   # el scheduler solo usa un nodo con este espacio LIBRE
+            limits: { memory: 512Mi }
+---
+# =====================================================================================================
+# 2) MOCK DE RIESGO: CERCA del orquestador (menos latencia entre ellos).
+# =====================================================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ms-risk-mock
+  namespace: lab05
+spec:
+  replicas: 2                          # en el lab 04 era 1: un punto único de falla
+  selector:
+    matchLabels:
+      app: ms-risk-mock
+  template:
+    metadata:
+      labels:
+        app: ms-risk-mock
+    spec:
+      affinity:
+        # --- podAffinity: "CERCA de" otros Pods -----------------------------------------------------
+        podAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 50
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: ms-orchestrator           # cerca de... los Pods del orquestador
+                topologyKey: kubernetes.io/hostname  # "cerca" = en el MISMO nodo
+        # Y a la vez, sus 2 réplicas en nodos distintos (si no, "cerca del orquestador" podría juntarlas).
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: ms-risk-mock
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: app
+          image: edzamo13/austro-ms-risk-mock-credit-evaluation@sha256:d2fd5c780f98ab60dd56113fcdb1ffe7c50c8209094a1f99102e7c75808e1fb4
+          env:
+            - name: QUARKUS_HTTP_PORT
+              value: "8081"
+          ports:
+            - containerPort: 8081
+          resources:
+            requests: { cpu: 100m, memory: 192Mi }
+            limits: { memory: 384Mi }
+---
+# =====================================================================================================
+# 3) POSTGRES: en un NODO DEDICADO con disco SSD, y NADIE MÁS en ese nodo.
+#    Se necesitan dos piezas, porque cada una resuelve la mitad del problema:
+#      - nodeAffinity  → "YO quiero ir a ese nodo"          (atrae a Postgres)
+#      - taint + toleration → "ese nodo RECHAZA a los demás" (aleja a todos los otros Pods)
+# =====================================================================================================
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: lab05
+spec:
+  serviceName: postgres                # el Service headless, igual que en el lab 04
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      affinity:
+        # --- nodeAffinity: reglas sobre las ETIQUETAS DEL NODO (no de otros Pods) --------------------
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:   # OBLIGATORIA: sin nodo SSD, queda Pending
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: disco                 # etiqueta puesta con: kubectl label node multinodo-m02 disco=ssd
+                    operator: In               # In · NotIn · Exists · DoesNotExist · Gt · Lt
+                    values: [ssd]
+        # (La versión simple de esto es "nodeSelector: {disco: ssd}". nodeAffinity permite OR, NotIn, preferencias...)
+      # --- tolerations: "acepto el taint de ese nodo" -------------------------------------------------
+      # El taint está puesto con: kubectl taint node multinodo-m02 dedicado=base-de-datos:NoSchedule
+      # Sin esta toleration, ni siquiera Postgres podría entrar al nodo dedicado.
+      tolerations:
+        - key: dedicado
+          operator: Equal
+          value: base-de-datos
+          effect: NoSchedule           # NoSchedule (no programa) · PreferNoSchedule · NoExecute (además desaloja)
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          envFrom:
+            - secretRef:
+                name: postgres-credenciales
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - containerPort: 5432
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { memory: 1Gi }
+          volumeMounts:
+            - name: datos
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: datos
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi
+        # OJO en la nube: un disco EBS / Azure Disk / PD vive en UNA zona. El Pod queda atado a esa zona
+        # para siempre. Por eso en banca la BD suele ser un servicio gestionado (RDS, Azure Database, Cloud SQL).

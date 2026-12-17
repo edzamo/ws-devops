@@ -147,6 +147,8 @@ Funcionan igual. Alternativas gestionadas fuera del clúster: **AWS Batch / Even
 3. **Regulación y residencia de datos:** región disponible en el país o cercana, certificaciones (PCI DSS, ISO 27001, SOC 2) y conectividad privada con el *datacenter* (Direct Connect / ExpressRoute / Cloud Interconnect).
 4. **Portabilidad:** mantén los manifiestos estándar (temas 03-25) y aísla lo específico de la nube (annotations, StorageClass, IngressClass, identidad) en *overlays* por proveedor. Así migrar o tener multinube es un cambio de configuración, no de aplicación.
 
+> **Antes de pagar la nube:** muchos servicios de AWS, Azure y GCP se pueden emular en local con contenedores. Ver [Emuladores de nube en local](../../01-contenedores/00-fundamentos/02-emuladores-de-nube-en-local.md). Y para saber por qué EKS, AKS y GKE usan **containerd** y no Docker, ver [Alternativas a Docker](../../01-contenedores/00-fundamentos/01-alternativas-a-docker.md) (sección 5).
+
 ---
 
 ## 6. Checklist junior → senior

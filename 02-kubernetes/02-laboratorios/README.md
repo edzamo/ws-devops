@@ -17,18 +17,19 @@ La teoría está en [01-documentation](../01-documentation/). Aquí se **practic
 
 ## Plan de laboratorios
 
-Son **4 laboratorios**: tres de fundamentos y un proyecto real que junta todo lo demás. El plan original tenía 8; tras el lab 03 se fusionaron los labs 04-08 en el proyecto. La columna "En la nube" dice qué cambia cuando lo mismo corre en EKS, AKS o GKE.
+Son **5 laboratorios**: tres de fundamentos, un proyecto real que junta casi todo y una lectura guiada con los temas que no caben en un solo nodo. El plan original tenía 8; tras el lab 03 se fusionaron los labs 04-08 en el proyecto. La columna "En la nube" dice qué cambia cuando lo mismo corre en EKS, AKS o GKE.
 
 | Lab | Nivel | Ejercicio | Qué practicas | Temas | En la nube (EKS · AKS · GKE) | Estado |
 | --- | --- | --- | --- | --- | --- | --- |
 | [01](lab01-primer-pod/) | Junior | **Tu primer Pod** | Imperativo vs. declarativo, `describe`, `logs`, `exec`, `port-forward`, Pod efímero, diagnosticar `ImagePullBackOff` | 01-04, 06 | Igual; solo cambia el contexto de `kubectl` | ✅ |
 | [02](lab02-labels-y-selectores/) | Junior | **Labels y selectores** | Varios objetos en un YAML, filtrar, Service que elige por labels, el Pod intruso, label vs. annotation | 05, 10, 22 | Igual; los labels alimentan costos y políticas | ✅ |
 | [03](lab03-tu-app-en-un-deployment/) | Junior | **Tu app en un Deployment** | Tu imagen `hello world` cargada en Minikube → Deployment de 3 réplicas: matar Pods (autorreparación), escalar, Service + DNS, rolling update v1 → v2 y rollback | 01-docker, 07-08, 10-11 | La imagen viene de ECR / ACR / Artifact Registry | ✅ (Service con balanceo, rolling update y rollback se practican en el lab 04) |
-| [04](lab04-proyecto-credit-evaluation/) | Semi-senior → Senior | **Proyecto: poc-credit-evaluation en Minikube** (5 fases) | Postgres con StatefulSet + PVC + Secret fuera de Git; 2 Quarkus desde Docker Hub por digest con ConfigMap, Secret y probes en `/q/health`; Angular + Ingress (y su URL horneada en la imagen); rolling update medido bajo carga, apagado ordenado y rollback; simulacro de incidente | Todos (10-16, 19, 23-24) | BD gestionada (RDS / Azure Database / Cloud SQL), Secrets Manager / Key Vault / Secret Manager, ALB / Application Gateway / GKE Gateway + WAF | ⬜ |
+| [04](lab04-proyecto-credit-evaluation/) | Semi-senior → Senior | **Proyecto: poc-credit-evaluation en Minikube** (5 fases) | Postgres con StatefulSet + PVC + Secret fuera de Git; 2 Quarkus desde Docker Hub por digest con ConfigMap, Secret y probes en `/q/health`; Angular + Ingress (y su URL horneada en la imagen); rolling update medido bajo carga, apagado ordenado y rollback; simulacro de incidente | Todos (10-16, 19, 23-24) | BD gestionada (RDS / Azure Database / Cloud SQL), Secrets Manager / Key Vault / Secret Manager, ALB / Application Gateway / GKE Gateway + WAF | ✅ Fases 1-3 · fases 4-5 opcionales, no realizadas |
+| [05](lab05-teoria-scheduling-jobs-y-parches/) | Semi-senior → Senior | **Teoría guiada: scheduling, tareas y parches** (lectura, ejecución opcional) | El mismo sistema en 3 nodos: affinity, anti-affinity, spread, taints; DaemonSet de logs; Job de reporte y CronJob de respaldo; parche de urgencia y drift. YAML completos y comentados, validados con `--dry-run=server` | 17, 18, 20, 21, 25 | Node groups / node pools por zona, Fluent Bit → CloudWatch / Azure Monitor, respaldos en S3, GitOps | 📖 Lectura |
 
-**Para profundizar después (opcionales):** HPA con metrics-server, ResourceQuota, CronJob de respaldo, Ingress con TLS, clúster multinodo con affinity/taints (17), DaemonSet (18), `edit`/`patch`, drift y Kustomize (25).
+**Para profundizar después (opcionales):** HPA con metrics-server, ResourceQuota, Ingress con TLS, Kustomize.
 
-Leyenda: ⬜ pendiente · 🟡 en curso · ✅ aprobado en revisión
+Leyenda: ⬜ pendiente · 🟡 en curso · ✅ aprobado en revisión · 📖 lectura guiada
 
 ---
 

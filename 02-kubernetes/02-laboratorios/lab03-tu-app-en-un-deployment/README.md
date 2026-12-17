@@ -2,7 +2,7 @@
 
 | Nivel | Duración | Temas de apoyo |
 | --- | --- | --- |
-| Junior | 60-90 min | [Docker](../../../01-docker/README.md) · [07 · ReplicationController](../../01-documentation/07-replication-controller.md) · [08 · ReplicaSet](../../01-documentation/08-replicaset.md) · [10 · Services](../../01-documentation/10-services.md) · [11 · Deployments](../../01-documentation/11-deployments.md) |
+| Junior | 60-90 min | [Docker](../../../01-contenedores/01-docker/README.md) · [07 · ReplicationController](../../01-documentation/07-replication-controller.md) · [08 · ReplicaSet](../../01-documentation/08-replicaset.md) · [10 · Services](../../01-documentation/10-services.md) · [11 · Deployments](../../01-documentation/11-deployments.md) |
 
 ## La historia
 
@@ -43,7 +43,7 @@ kubectl create namespace lab03
 
 ## Paso 1 · De Docker a Minikube: tu imagen
 
-Usarás los Dockerfiles que escribiste en el curso de Docker, en [01-docker/02-dockerfiles](../../../01-docker/02-dockerfiles/):
+Usarás los Dockerfiles que escribiste en el curso de Docker, en [01-contenedores/01-docker/02-dockerfiles](../../../01-contenedores/01-docker/02-dockerfiles/):
 
 | Archivo | Responde | Será la versión |
 | --- | --- | --- |
@@ -51,7 +51,7 @@ Usarás los Dockerfiles que escribiste en el curso de Docker, en [01-docker/02-d
 | `Dockerfile` | `hello world 2.0` | `hola-banco:2.0` |
 
 ```sh
-cd ../../../01-docker/02-dockerfiles
+cd ../../../01-contenedores/01-docker/02-dockerfiles
 docker build -t hola-banco:1.0 -f Dockerfile.v01 .
 docker build -t hola-banco:2.0 -f Dockerfile .
 cd -

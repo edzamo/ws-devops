@@ -1,0 +1,39 @@
+# Lab 05 · Parte 4 · Un PARCHE (tema 25)
+#
+# ⚠️ Esto NO es un manifiesto completo: es un "parche" (patch). Solo contiene los campos que quieres cambiar.
+# No se usa con "kubectl apply", sino con:
+#
+#   kubectl patch deployment ms-orchestrator -n lab04 --patch-file parte4-parche-orquestador.yaml
+#
+# Tipo de parche: "strategic merge" (el que usa kubectl patch por defecto). Kubernetes MEZCLA este
+# fragmento con el objeto que ya existe en el clúster:
+#   - Los campos que aparecen aquí se REEMPLAZAN (replicas, resources).
+#   - Los que no aparecen se QUEDAN como estaban (imagen, probes, env...).
+#   - Las listas de contenedores se unen por "name": por eso "name: app" es obligatorio. Le dice
+#     "modifica el contenedor que se llama app", no "reemplaza la lista entera".
+#
+# Escenario: es fin de mes, la demanda de créditos se duplica y el equipo de operación sube réplicas y
+# memoria de urgencia.
+
+spec:
+  replicas: 4                          # de 2 a 4 réplicas
+  template:
+    metadata:
+      annotations:
+        # Dejar escrito POR QUÉ se cambió: sin esto, en una semana nadie sabe quién tocó qué.
+        # Bonus: cambiar algo dentro de "template" crea un Pod nuevo (rolling update), igual que un despliegue.
+        banco.ec/cambio: "CHG-2026-1231 aumento de capacidad por cierre de mes"
+    spec:
+      containers:
+        - name: app                    # la "llave" para unir con el contenedor existente
+          resources:
+            limits:
+              memory: 768Mi            # de 512Mi a 768Mi
+#
+# EL PROBLEMA (drift): este cambio vive SOLO en el clúster. El archivo fase2-backends.yaml en Git sigue
+# diciendo replicas: 2 y 512Mi. El próximo "kubectl apply -f fase2-backends.yaml" (o el pipeline) DESHACE
+# el parche sin avisar, quizá en plena demanda de fin de mes.
+#
+# Detectarlo:      kubectl diff -f ../lab04-proyecto-credit-evaluation/fase2-backends.yaml
+# Corregirlo bien: llevar el cambio a Git (fase2-backends.yaml) → revisión → apply/pipeline.
+#                  A escala: Kustomize overlays por entorno, o GitOps (Argo CD / Flux) que revierte el drift solo.

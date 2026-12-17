@@ -13,9 +13,9 @@ metadata:
   name: postgres
   namespace: lab04
 spec:
-  clusterIP: TODO            # el valor que convierte al Service en "headless"
+  clusterIP: None            # "headless": sin IP propia, el DNS apunta directo al Pod
   selector:
-    app: TODO                # el label de los Pods de Postgres
+    app: postgres
   ports:
     - port: 5432
 ---
@@ -26,7 +26,7 @@ metadata:
   name: postgres
   namespace: lab04
 spec:
-  serviceName: TODO          # el nombre del Service headless de arriba
+  serviceName: postgres      # el Service headless de arriba
   replicas: 1                # una sola: Postgres no se escala sumando réplicas (ver preguntas)
   selector:
     matchLabels:
@@ -42,8 +42,8 @@ spec:
           # Las 3 variables que espera la imagen oficial (POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD)
           # vienen TODAS del Secret. Una sola instrucción carga todas sus claves como variables:
           envFrom:
-            - TODO:                          # pista: secretRef
-                name: TODO                   # el nombre del Secret que creaste por comando
+            - secretRef:
+                name: postgres-credenciales  # creado por comando, nunca en Git
           env:
             # Postgres no acepta un disco "sucio" (con lost+found): usa una subcarpeta del volumen.
             - name: PGDATA
@@ -60,7 +60,7 @@ spec:
             limits: { memory: 512Mi }
           volumeMounts:
             - name: datos                     # debe coincidir con el nombre del volumeClaimTemplate
-              mountPath: TODO                 # donde Postgres guarda sus datos (mira PGDATA)
+              mountPath: /var/lib/postgresql/data   # PGDATA es una subcarpeta de aquí
 
   # El "molde de disco": por cada réplica, Kubernetes crea un PVC llamado <nombre>-<statefulset>-<n>
   # (aquí: datos-postgres-0). Si el Pod muere, el nuevo postgres-0 se conecta al MISMO disco.
@@ -68,7 +68,7 @@ spec:
     - metadata:
         name: datos
       spec:
-        accessModes: [TODO]                   # un solo nodo lee y escribe (disco de bloque)
+        accessModes: [ReadWriteOnce]          # un solo nodo lee y escribe (disco de bloque)
         resources:
           requests:
             storage: 1Gi
