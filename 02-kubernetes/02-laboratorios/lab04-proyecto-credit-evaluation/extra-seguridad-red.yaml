@@ -1,0 +1,165 @@
+# Lab 04 · Extra · Red privada DENTRO del clúster con NetworkPolicy (firewall entre Pods).
+#
+# EL PROBLEMA: por defecto, en Kubernetes TODOS los Pods pueden hablar con TODOS. Si alguien compromete
+# cualquier Pod del namespace (o mete uno), llega directo a Postgres:5432 y al backend:8080.
+#
+# LA SOLUCIÓN: "denegar todo" y luego abrir SOLO los caminos que la aplicación necesita:
+#
+#   Internet ─► ingress-nginx ─► mms-ux :80
+#                            └─► ms-orchestrator :8080 ─► ms-risk-mock :8081
+#                                                      └─► postgres :5432
+#   cualquier otro camino ─► ❌ bloqueado
+#
+# ⚠️ REQUISITO: un plugin de red (CNI) que APLIQUE las políticas. Si no lo hay, Kubernetes las acepta y las
+# IGNORA en silencio. En Minikube:   minikube start -p seguro --cni=calico
+# (en EKS: VPC CNI con network policies activadas · AKS: Azure/Calico/Cilium · GKE: Dataplane V2)
+#
+# Cómo leer una NetworkPolicy:
+#   podSelector  → A QUIÉN protege (los Pods "destino" de la regla)
+#   ingress.from → QUIÉN puede entrar        egress.to → A DÓNDE puede salir
+#   ports        → por qué puerto
+# Las políticas se SUMAN: un Pod acepta el tráfico que permita CUALQUIERA de las que lo seleccionan.
+
+# =====================================================================================================
+# 0) Denegar todo: ningún Pod del namespace recibe ni envía nada... salvo lo que abran las de abajo.
+# =====================================================================================================
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: denegar-todo
+  namespace: lab04
+spec:
+  podSelector: {}                      # {} = TODOS los Pods del namespace
+  policyTypes: [Ingress, Egress]       # bloquea lo que entra Y lo que sale
+---
+# =====================================================================================================
+# 1) DNS: sin esto nadie puede resolver "postgres" o "ms-risk-mock" a una IP, y TODO falla.
+# =====================================================================================================
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: permitir-dns
+  namespace: lab04
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system   # el namespace donde vive CoreDNS
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+# =====================================================================================================
+# 2) Frontend: solo el Ingress Controller puede llegarle, y solo al puerto 80.
+# =====================================================================================================
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mms-ux-desde-ingress
+  namespace: lab04
+spec:
+  podSelector:
+    matchLabels:
+      app: mms-ux
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx  # el namespace del Ingress Controller...
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ingress-nginx       # ...y dentro de él, solo sus Pods
+      ports:
+        - { protocol: TCP, port: 80 }
+# (Un namespaceSelector y un podSelector en el MISMO elemento "-" significan Y: "Pods ingress-nginx
+#  DEL namespace ingress-nginx". Si fueran dos elementos "-" separados, significaría O: mucho más abierto.)
+---
+# =====================================================================================================
+# 3) Orquestador: ENTRA solo desde el Ingress Controller (:8080). SALE solo al mock (:8081) y a la BD (:5432).
+# =====================================================================================================
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ms-orchestrator
+  namespace: lab04
+spec:
+  podSelector:
+    matchLabels:
+      app: ms-orchestrator
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ingress-nginx
+      ports:
+        - { protocol: TCP, port: 8080 }
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: ms-risk-mock
+      ports:
+        - { protocol: TCP, port: 8081 }
+    - to:
+        - podSelector:
+            matchLabels:
+              app: postgres
+      ports:
+        - { protocol: TCP, port: 5432 }
+---
+# =====================================================================================================
+# 4) Mock de riesgo: solo el orquestador puede llamarlo.
+# =====================================================================================================
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ms-risk-mock-desde-orquestador
+  namespace: lab04
+spec:
+  podSelector:
+    matchLabels:
+      app: ms-risk-mock
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: ms-orchestrator
+      ports:
+        - { protocol: TCP, port: 8081 }
+---
+# =====================================================================================================
+# 5) Base de datos: SOLO el orquestador. Es la bóveda: nadie más, ni siquiera el frontend.
+# =====================================================================================================
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-solo-orquestador
+  namespace: lab04
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: ms-orchestrator
+      ports:
+        - { protocol: TCP, port: 5432 }
+# Si agregas el Job de reporte o el CronJob de respaldo del lab 05, necesitan su propia regla aquí
+# (ej. un label "acceso-bd: lectura"). Cada acceso a la bóveda debe ser explícito y revisable.
+#
+# Las probes (startup/readiness/liveness) NO necesitan reglas: las hace el kubelet desde el propio nodo.
