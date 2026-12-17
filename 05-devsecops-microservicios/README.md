@@ -17,7 +17,7 @@ Laboratorio de cierre de la etapa Docker **y** material de estudio de DevSecOps.
 |---|---|---|
 | 1 | Contenerizar y publicar las 3 imágenes en Docker Hub | ✅ Hecho |
 | 2 | Pipeline DevSecOps (GitHub Actions, Jenkins, Azure DevOps y AWS): tests, cobertura, Sonar, SAST/SCA, imágenes, publicación, deploy y DAST | ✅ Scripts validados en local · ⏳ primera ejecución en GitHub al subir la rama ([devsecops-pipeline/](devsecops-pipeline/)) |
-| 3 | Kubernetes con Minikube y simulación local de AWS | ⏭️ Siguiente (sección *Próximos pasos*, al final) |
+| 3 | Kubernetes con Minikube y simulación local de AWS | ✅ Minikube ([lab 04](../02-kubernetes/02-laboratorios/lab04-proyecto-credit-evaluation/)) · ⏭️ simulación local de AWS |
 
 ---
 
@@ -106,7 +106,7 @@ Detalle en [devsecops-pipeline/README.md](devsecops-pipeline/README.md) y [docs/
 
 ## ⏭️ Próximos pasos
 
-### 1. Kubernetes con Minikube (siguiente laboratorio)
+### 1. Kubernetes con Minikube (✅ hecho en el lab 04)
 
 Para eso publicamos las imágenes en Docker Hub: Minikube las descarga por nombre y tag, o mejor, por **digest** (inmutable):
 
@@ -118,10 +118,10 @@ kubectl create deployment ms-orchestrator \
 
 Qué hay que resolver en ese laboratorio:
 
-- [ ] Manifiestos por servicio: `Deployment`, `Service`, `ConfigMap` (`DB_URL`, `RISK_SERVICE_URL`) y `Secret` (`DB_PASSWORD`).
-- [ ] PostgreSQL con `StatefulSet` + `PersistentVolumeClaim`.
-- [ ] `readinessProbe` y `livenessProbe` sobre `/q/health` (reemplazan al `healthcheck` de Compose).
-- [ ] Exponer el frontend con `Ingress` y resolver `apiBaseUrl: http://localhost:8080`, que viene fijo al compilar Angular.
+- [x] Manifiestos por servicio: `Deployment`, `Service`, `ConfigMap` (`DB_URL`, `RISK_SERVICE_URL`) y `Secret` (`DB_PASSWORD`).
+- [x] PostgreSQL con `StatefulSet` + `PersistentVolumeClaim`.
+- [x] `readinessProbe` y `livenessProbe` sobre `/q/health` (reemplazan al `healthcheck` de Compose).
+- [x] Exponer el frontend con `Ingress` y resolver `apiBaseUrl: http://localhost:8080`, que viene fijo al compilar Angular.
 - [ ] Agregar `devsecops-pipeline/environments/minikube/` y una variante de la etapa 10 que despliegue en el clúster en lugar de Compose.
 
 ### 2. Simular AWS en local (al final)
@@ -131,11 +131,13 @@ Para probar la versión AWS del pipeline (ECR, S3, Secrets Manager, CloudFormati
 | Herramienta | Licencia | Nota |
 |---|---|---|
 | **Floci** | MIT (open source) | Alternativa a LocalStack, mismo puerto (4566), compatible con AWS CLI, Terraform y CDK. Es reciente: verificar en su repositorio oficial qué servicios soporta |
-| **LocalStack** | Comercial con plan gratuito | La referencia histórica. En marzo de 2026 cambió el empaquetado de su edición gratuita: revisar las condiciones vigentes |
+| **LocalStack** | Comercial con plan gratuito | La referencia histórica. Desde la versión 2026.03.0 exige cuenta y token; el plan gratuito *Hobby* es solo para uso no comercial |
 | **Moto** | Apache 2.0 | Librería de Python para simular AWS en tests unitarios |
 
 - [ ] Verificar qué servicios del pipeline cubre el emulador. CodeBuild y CodePipeline son los menos soportados: probablemente se simulen ECR, S3 y Secrets Manager, y la orquestación se ejecute con `run-local.sh`.
 - [ ] Desplegar `orchestrators/aws-codepipeline/pipeline.yml` contra el emulador (`--endpoint-url http://localhost:4566`).
 - [ ] Publicar las imágenes en el ECR emulado con `REGISTRY` y `REGISTRY_AUTH=plataforma`.
+
+> Comparación completa (AWS, Azure y Google Cloud) y cuándo usar emulador o nube real: [09 · Emuladores de nube en local](../01-contenedores/00-fundamentos/02-emuladores-de-nube-en-local.md).
 
 > Un emulador sirve para un ciclo de prueba rápido, no garantiza paridad total con AWS. La validación final siempre es contra una cuenta real, con presupuesto y limpieza de recursos.

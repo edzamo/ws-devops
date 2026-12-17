@@ -19,6 +19,8 @@ Ideal para desarrolladores, DevOps y cualquier persona interesada en conteneriza
 - Variables de entorno
 - Docker Compose
 - Docker Hub (subir/publicar imágenes)
+- Alternativas a Docker (Colima, Podman, Rancher Desktop) y cuándo usar cada una
+- Emuladores de nube en local (AWS, Azure, Google Cloud)
 - Laboratorio final: microservicios con Docker
 
 ---
@@ -124,6 +126,8 @@ Cada tema tiene su propia guía detallada dentro de [01-documentation/](01-docum
 | Docker Hub (publicar imágenes) | [05.-manager-dockerhub.md](01-documentation/05.-manager-dockerhub.md) |
 | Variables de entorno | [06.-manager-env-variables.md](01-documentation/06.-manager-env-variables.md) |
 | Docker Compose | [07.- docker_compose.md](<01-documentation/07.- docker_compose.md>) |
+| Alternativas a Docker: Colima, Podman y compañía | [01-alternativas-a-docker.md](../00-fundamentos/01-alternativas-a-docker.md) |
+| Emuladores de nube en local (AWS, Azure, GCP) | [02-emuladores-de-nube-en-local.md](../00-fundamentos/02-emuladores-de-nube-en-local.md) |
 | Comandos Linux útiles con Docker | [z.-comando-linux.md](01-documentation/z.-comando-linux.md) |
 
 ---
@@ -137,20 +141,20 @@ Cada tema tiene su propia guía detallada dentro de [01-documentation/](01-docum
 ├── 03-docker-compose/      # Ejemplos de docker-compose (Postgres, Nginx, MySQL)
 └── README.md
 
-El laboratorio final está en la raíz del repo: ../05-devsecops-microservicios/
+El laboratorio final está en la raíz del repo: ../../05-devsecops-microservicios/
 ```
 
 ---
 
 ## 🧪 Laboratorio final: microservicios con Docker
 
-En [05-devsecops-microservicios/](../05-devsecops-microservicios/) vas a aprender **paso a paso** a deployar un proyecto real propio: [poc-credit-evaluation](https://github.com/edzamo/poc-credit-evaluation) (Angular + 2 microservicios Quarkus + PostgreSQL). Las imágenes quedaron publicadas en Docker Hub y todo el flujo está automatizado con un pipeline DevSecOps (tests, calidad, seguridad, publicación y despliegue simulado). El siguiente paso es llevarlas a Minikube. Ver el detalle en el README de esa carpeta.
+En [05-devsecops-microservicios/](../../05-devsecops-microservicios/) vas a aprender **paso a paso** a deployar un proyecto real propio: [poc-credit-evaluation](https://github.com/edzamo/poc-credit-evaluation) (Angular + 2 microservicios Quarkus + PostgreSQL). Las imágenes quedaron publicadas en Docker Hub y todo el flujo está automatizado con un pipeline DevSecOps (tests, calidad, seguridad, publicación y despliegue simulado). El siguiente paso es llevarlas a Minikube. Ver el detalle en el README de esa carpeta.
 
 ---
 
 ## ✅ Requisitos
 
-- Tener Docker y Docker Compose instalados
+- Tener Docker y Docker Compose instalados (o una alternativa compatible: ver [Alternativas a Docker](../00-fundamentos/01-alternativas-a-docker.md))
 - Ganas de aprender 💪
 
 ---

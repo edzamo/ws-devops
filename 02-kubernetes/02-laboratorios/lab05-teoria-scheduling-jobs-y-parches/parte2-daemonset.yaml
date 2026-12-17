@@ -1,0 +1,58 @@
+# Lab 05 · Parte 2 · Un Pod en CADA nodo: el agente de logs (tema 18)
+#
+# Problema: los logs de los Pods quedan en el disco de cada nodo (/var/log/containers). Si el nodo muere,
+# se pierden, y nadie puede buscar "todas las evaluaciones RECHAZADAS de hoy" en 3 nodos a la vez.
+# Solución: un agente que corre en CADA nodo, lee esos archivos y los envía a un sistema central
+# (Elasticsearch/OpenSearch, Loki, CloudWatch Logs, Azure Monitor...).
+#
+# ¿Por qué DaemonSet y no Deployment con replicas: 3?
+#   - Deployment: "quiero 3 copias, ponlas donde quepan" → podrían quedar 2 en un nodo y 0 en otro.
+#   - DaemonSet:  "quiero EXACTAMENTE 1 copia POR NODO" → si agregas un nodo, el Pod aparece solo;
+#                 si quitas un nodo, su Pod desaparece. No tiene campo "replicas".
+#
+# En EKS ya vas a ver DaemonSets que AWS instala: aws-node (la red de los Pods) y kube-proxy.
+
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: agente-logs
+  namespace: lab05                     # en un clúster real: un namespace de plataforma (logging, kube-system)
+  labels:
+    app: agente-logs
+spec:
+  selector:
+    matchLabels:
+      app: agente-logs
+  # Cómo se actualiza: de a un nodo por vez, para no quedarnos sin logs en todos los nodos a la vez.
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+  template:
+    metadata:
+      labels:
+        app: agente-logs
+    spec:
+      # --- tolerations: el agente debe correr en TODOS los nodos, incluso los que rechazan Pods ------
+      # Sin esto, NO correría en el nodo dedicado de la BD (taint de la parte 1) ni en el control plane,
+      # y justo ahí perderías los logs.
+      tolerations:
+        - operator: Exists             # "Exists" sin key = tolero CUALQUIER taint
+      containers:
+        - name: fluent-bit
+          image: fluent/fluent-bit:3.2   # agente liviano y muy usado. En producción: por digest
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }   # corre en TODOS los nodos: lo que pidas se multiplica por N
+            limits: { memory: 128Mi }
+          volumeMounts:
+            - name: logs-del-nodo
+              mountPath: /var/log
+              readOnly: true           # solo lee: el agente no debe poder borrar ni alterar logs (auditoría)
+      volumes:
+        # --- hostPath: una carpeta DEL NODO dentro del Pod -------------------------------------------
+        # Es la excepción justificada: un agente de nodo NECESITA ver el disco del nodo.
+        # En una app normal (como el orquestador) hostPath es una alerta de seguridad.
+        - name: logs-del-nodo
+          hostPath:
+            path: /var/log
+            type: Directory

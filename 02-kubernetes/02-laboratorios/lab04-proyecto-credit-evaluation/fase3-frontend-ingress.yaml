@@ -47,7 +47,7 @@ spec:
     spec:
       containers:
         - name: web
-          image: TODO        # edzamo13/austro-mms-ux-credit-evaluation@sha256:<digest>
+          image: edzamo13/austro-mms-ux-credit-evaluation@sha256:7f2639224b17b7c1bcd5b612cdc824df4a0fb5e0ded01b82a080e896157659b8
           ports:
             - containerPort: 80
           readinessProbe:
@@ -58,12 +58,12 @@ spec:
             limits: { memory: 64Mi }
           # El ConfigMap entra como ARCHIVO: se monta encima de la carpeta de configuración de nginx.
           volumeMounts:
-            - name: TODO                  # el nombre del volumen de abajo
-              mountPath: TODO             # la CARPETA donde nginx busca default.conf (pista: Dockerfile.frontend del pipeline)
+            - name: nginx-conf            # el volumen de abajo
+              mountPath: /etc/nginx/conf.d  # la CARPETA donde nginx busca default.conf (ver Dockerfile.frontend)
       volumes:
         - name: nginx-conf
           configMap:
-            name: TODO                    # el ConfigMap de arriba
+            name: ux-nginx                # el ConfigMap de arriba
 ---
 apiVersion: v1
 kind: Service
@@ -90,17 +90,17 @@ spec:
   rules:
     - http:
         paths:
-          - path: TODO                # la ruta de la API
+          - path: /v1                 # la ruta de la API
             pathType: Prefix
             backend:
               service:
-                name: TODO
+                name: ms-orchestrator
                 port:
-                  number: TODO
+                  number: 8080
           - path: /
             pathType: Prefix
             backend:
               service:
-                name: TODO
+                name: mms-ux
                 port:
-                  number: TODO
+                  number: 80

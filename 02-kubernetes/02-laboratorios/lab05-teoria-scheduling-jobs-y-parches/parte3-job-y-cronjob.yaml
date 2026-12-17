@@ -1,0 +1,116 @@
+# Lab 05 · Parte 3 · Tareas que TERMINAN: Job y CronJob (temas 20 y 21)
+#
+# Hasta ahora todo corría "para siempre" (Deployment, StatefulSet, DaemonSet). Pero un banco también tiene
+# tareas que empiezan, hacen algo y terminan: un reporte, una migración, un respaldo nocturno.
+#
+#   Job      = "ejecuta esto UNA vez hasta que salga bien"           → reporte bajo pedido
+#   CronJob  = "crea un Job con HORARIO" (es una fábrica de Jobs)     → respaldo todas las noches
+#
+# Ambos usan la tabla real de la BD del lab 04: credit_evaluations (columna final_status: APROBADO | RECHAZADO).
+
+# =====================================================================================================
+# 1) JOB: reporte de evaluaciones por estado, bajo pedido.
+# =====================================================================================================
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: reporte-evaluaciones
+  namespace: lab05
+spec:
+  backoffLimit: 3                      # si falla, reintenta hasta 3 veces (con espera creciente) y se da por fallido
+  activeDeadlineSeconds: 120           # tiempo máximo TOTAL: si se cuelga, Kubernetes lo mata a los 2 min
+  ttlSecondsAfterFinished: 600         # limpieza: borra el Job y su Pod 10 min después de terminar
+  template:
+    spec:
+      restartPolicy: Never             # obligatorio en Jobs: Never (Pod nuevo por intento) u OnFailure (reinicia el mismo)
+      containers:
+        - name: reporte
+          image: postgres:16-alpine    # trae psql; no necesitamos una imagen propia para una consulta
+          env:
+            # psql lee usuario, clave y base de estas variables estándar: las sacamos del MISMO Secret del lab 04
+            - name: PGUSER
+              valueFrom: { secretKeyRef: { name: postgres-credenciales, key: POSTGRES_USER } }
+            - name: PGPASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-credenciales, key: POSTGRES_PASSWORD } }
+            - name: PGDATABASE
+              valueFrom: { secretKeyRef: { name: postgres-credenciales, key: POSTGRES_DB } }
+          command: ["psql", "-h", "postgres", "-c"]   # -h postgres = el nombre del Service, como en el ConfigMap del lab 04
+          args:
+            - "select final_status, count(*) as total from credit_evaluations group by final_status;"
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 128Mi }
+---
+# =====================================================================================================
+# 2) PVC para guardar los respaldos (lo usa el CronJob de abajo).
+# =====================================================================================================
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: respaldos
+  namespace: lab05
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+# ⚠️ "Kubernetes no es backup" (tema 12): este disco vive en el MISMO clúster que la BD. Si se pierde el
+# clúster, se pierden los datos Y los respaldos. En producción el respaldo se envía FUERA: S3 / Blob / GCS,
+# idealmente en otra región y con bloqueo contra borrado (S3 Object Lock).
+---
+# =====================================================================================================
+# 3) CRONJOB: respaldo de la BD todas las noches.
+# =====================================================================================================
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: respaldo-postgres
+  namespace: lab05
+spec:
+  # ┌ minuto  ┌ hora  ┌ día del mes  ┌ mes  ┌ día de la semana
+  #   0         2       *              *      *            = todos los días a las 02:00
+  schedule: "0 2 * * *"
+  timeZone: "America/Guayaquil"        # sin esto, el horario es UTC: correría a las 21:00 de Ecuador
+  concurrencyPolicy: Forbid            # si el respaldo de ayer sigue corriendo, NO lanza otro encima (Allow · Forbid · Replace)
+  startingDeadlineSeconds: 600         # si el clúster estuvo caído a las 02:00, aún lo intenta hasta las 02:10; después lo salta
+  successfulJobsHistoryLimit: 3        # guarda los 3 últimos Jobs exitosos (para ver sus logs)
+  failedJobsHistoryLimit: 1            # y el último fallido (para diagnosticar)
+  # suspend: true                      # pausa el CronJob sin borrarlo (ej. durante una migración)
+  jobTemplate:                         # a partir de aquí es un Job normal: el CronJob lo "estampa" cada noche
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800      # un respaldo que tarda más de 30 min es un problema: mejor que falle y alerte
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: pg-dump
+              image: postgres:16-alpine   # misma versión MAYOR que la BD: pg_dump de otra versión puede fallar
+              env:
+                - name: PGUSER
+                  valueFrom: { secretKeyRef: { name: postgres-credenciales, key: POSTGRES_USER } }
+                - name: PGPASSWORD
+                  valueFrom: { secretKeyRef: { name: postgres-credenciales, key: POSTGRES_PASSWORD } }
+                - name: PGDATABASE
+                  valueFrom: { secretKeyRef: { name: postgres-credenciales, key: POSTGRES_DB } }
+              command: ["sh", "-c"]
+              args:
+                # 1. vuelca la BD comprimida con la fecha en el nombre
+                # 2. borra los respaldos de más de 7 días (si no, el disco se llena y el CronJob empieza a fallar)
+                - |
+                  set -e
+                  ARCHIVO=/respaldos/credit_evaluation_db-$(date +%Y%m%d-%H%M).sql.gz
+                  pg_dump -h postgres | gzip > "$ARCHIVO"
+                  echo "Respaldo creado: $ARCHIVO ($(du -h "$ARCHIVO" | cut -f1))"
+                  find /respaldos -name '*.sql.gz' -mtime +7 -delete
+              resources:
+                requests: { cpu: 100m, memory: 128Mi }
+                limits: { memory: 256Mi }
+              volumeMounts:
+                - name: respaldos
+                  mountPath: /respaldos
+          volumes:
+            - name: respaldos
+              persistentVolumeClaim:
+                claimName: respaldos
+# Un respaldo que nunca se restauró NO es un respaldo: en un banco se prueba la restauración periódicamente.
