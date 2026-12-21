@@ -6,7 +6,8 @@ Notas, laboratorios y ejemplos del camino de aprendizaje DevOps.
 |---|---|---|
 | [01-contenedores](01-contenedores/) | [Docker](01-contenedores/01-docker/) (Dockerfiles, volúmenes, redes, Compose) · [Podman](01-contenedores/02-podman/) (sin demonio, rootless, Pods) · alternativas y emuladores de nube | En curso |
 | [02-kubernetes](02-kubernetes/) | Minikube, Pods, Deployments, Services, almacenamiento, ConfigMaps/Secrets, probes, affinity, Ingress, EKS/AKS/GKE (26 temas + resumen para arquitectos) | ✅ Cerrado con Minikube (labs 01-05) · siguiente: Kubernetes en AWS |
-| 03-terraform | Infraestructura como código | Pendiente |
+| [03-terraform](03-terraform/) | Terraform y OpenTofu: infraestructura como código, practicada contra emuladores | Pendiente |
+| [04-aws-eks](04-aws-eks/) | **Kubernetes y Docker en AWS**: revisión del curso (EKS, ECR, ECS/Fargate, Helm, RBAC, Kustomize, Terraform, CI/CD) y luego réplica de los labs en la VM | 🟨 En revisión |
 | [05-devsecops-microservicios](05-devsecops-microservicios/) | **DevSecOps**: pipeline CI/CD con seguridad integrada (GitHub Actions, Jenkins, Azure DevOps, AWS) sobre `poc-credit-evaluation` (Angular + 2 Quarkus), imágenes en Docker Hub | ✅ Cerrado · siguiente: Minikube y simulación local de AWS |
 
 ## 📚 Conceptos clave de DevSecOps
@@ -26,5 +27,7 @@ Material de estudio dentro de [05-devsecops-microservicios](05-devsecops-microse
 | **Gobernanza** | Aprobaciones, ramas → ambientes, plantilla obligatoria | [Gobernanza](05-devsecops-microservicios/devsecops-pipeline/docs/04-GOBERNANZA-Y-NUBE.md) |
 
 Glosario completo en [Arquitectura § 9](05-devsecops-microservicios/devsecops-pipeline/docs/01-ARQUITECTURA.md#9-glosario).
+
+> 🔄 Este repo se sincroniza con el centro de estudio `software-engineering`: ver [SYNC.md](SYNC.md).
 
 Cada carpeta tiene su propio `README.md` y subcarpetas `01-documentation` (apuntes) y los ejemplos correspondientes.
