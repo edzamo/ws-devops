@@ -19,13 +19,19 @@ Se lee de izquierda a derecha, siguiendo una petición. Hay **tres zonas**:
 | 🚪 **Entrada** | El Ingress Controller (namespace `ingress-nginx`) | ✅ **Solo el puerto 80: la única puerta** |
 | 🔒 **Privada** | Todo el namespace `lab04` | ❌ Nada. Los puertos 8080, 8081 y 5432 **solo existen dentro del clúster** |
 
-**Cómo leer las flechas:** la flecha gruesa (`==>`) es un camino **permitido** por las NetworkPolicy ([extra-seguridad-red.yaml](extra-seguridad-red.yaml)). La flecha fina es el balanceo de un Service hacia sus Pods. La flecha con ❌ es un camino **bloqueado**.
+**Cómo leer el dibujo:**
+
+| Línea | Significa |
+| --- | --- |
+| **Verde gruesa, numerada (① ② ③ ④)** | El camino **real** de una evaluación de crédito, en orden. Son los únicos caminos que permiten las NetworkPolicy ([extra-seguridad-red.yaml](extra-seguridad-red.yaml)) |
+| Gris fina | El balanceo de un Service hacia sus Pods |
+| **Roja entrecortada con ❌** | Un **ataque de ejemplo**, bloqueado. **No** es parte del flujo |
 
 ```mermaid
 %%{init: {"flowchart": {"useMaxWidth": false, "nodeSpacing": 40, "rankSpacing": 70}}}%%
 flowchart LR
     subgraph PUB["🌐 ZONA PÚBLICA · Internet"]
-        U(["👤 Cliente<br/>navegador"])
+        U(["👤 Cliente<br/>navegador<br/>(aquí corre Angular)"])
     end
 
     subgraph DMZ["🚪 ZONA DE ENTRADA · ns ingress-nginx"]
@@ -35,7 +41,7 @@ flowchart LR
     subgraph NS["🔒 ZONA PRIVADA · namespace lab04 · NetworkPolicy: denegar todo + caminos permitidos"]
         direction LR
 
-        subgraph WEB["Frontend · replicas: 2"]
+        subgraph WEB["Frontend · replicas: 2<br/>solo ENTREGA archivos"]
             direction TB
             SUX["Service mms-ux<br/>ClusterIP<br/>80 ➜ 80"]
             UX1(["Pod mms-ux #1<br/>nginx :80"])
@@ -61,32 +67,48 @@ flowchart LR
             PG0(["Pod postgres-0<br/>🔒 :5432"])
         end
 
-        X(["🚫 Cualquier otro Pod<br/>ej. uno comprometido"])
+        subgraph ATK["⚠️ EJEMPLO DE ATAQUE · no es parte del flujo"]
+            X(["🚫 Pod comprometido<br/>dentro del clúster"])
+        end
     end
 
-    U ==>|"HTTP :80<br/>la ÚNICA entrada"| IC
-    IC ==>|"ruta /<br/>➜ :80 interno"| SUX
-    IC ==>|"ruta /v1<br/>➜ :8080 interno"| SOR
+    U ==>|"HTTP :80<br/>① y ② entran por aquí"| IC
+    IC ==>|"① GET /<br/>descarga la página<br/>➜ :80 interno"| SUX
+    IC ==>|"② POST /v1<br/>Angular llama a la API<br/>➜ :8080 interno"| SOR
     SUX --> UX1 & UX2
     SOR --> OR1 & OR2
-    OR1 & OR2 ==>|"🔒 HTTP :8081"| SRK
+    OR1 & OR2 ==>|"③ HTTP :8081<br/>¿riesgo?"| SRK
     SRK --> RK1
-    OR1 & OR2 ==>|"🔒 JDBC :5432"| SPG
+    OR1 & OR2 ==>|"④ JDBC :5432<br/>guarda la evaluación"| SPG
     SPG --> PG0
-    X -.-x|"❌ bloqueado"| SPG
     X -.-x|"❌ bloqueado"| SOR
+    X -.-x|"❌ bloqueado"| SPG
+
+    %% 0-2: entrada · 3-4: balanceo UX · 5-6: balanceo API · 7-8: ③ · 9: balanceo mock · 10-11: ④ · 12: balanceo BD · 13-14: ataque
+    linkStyle 0,1,2,7,8,10,11 stroke:#2e7d32,stroke-width:3px
+    linkStyle 3,4,5,6,9,12 stroke:#9e9e9e,stroke-width:1px
+    linkStyle 13,14 stroke:#c0392b,stroke-width:2px,stroke-dasharray:6 4
 
     classDef pub fill:#fde8e8,stroke:#c0392b
     classDef dmz fill:#fff4d6,stroke:#b7950b
     classDef pod fill:#e6f4ea,stroke:#3c8d5a
     classDef svc fill:#e8f0fe,stroke:#4a6fa5
-    classDef bad fill:#f2f2f2,stroke:#7f7f7f,stroke-dasharray: 4 3
+    classDef bad fill:#fbeaea,stroke:#c0392b,stroke-dasharray: 4 3
     class U pub
     class IC dmz
     class UX1,UX2,OR1,OR2,RK1,PG0 pod
     class SUX,SOR,SRK,SPG svc
     class X bad
 ```
+
+**Una evaluación de crédito, en orden:**
+
+1. **① El navegador pide la página** (`GET /`). El Ingress la manda al frontend, y nginx **entrega los archivos** de Angular: HTML y JS. Ahí termina el trabajo del frontend.
+2. **② Angular, ya dentro del navegador del cliente, llama a la API** (`POST /v1/credit-evaluations`). Vuelve a entrar **por el puerto 80** y el Ingress, por la ruta `/v1`, la manda al orquestador en el **8080 interno**.
+3. **③ El orquestador consulta el riesgo** al mock por el 8081.
+4. **④ El orquestador guarda la evaluación** en Postgres por el 5432 y le responde al navegador.
+
+> **Ojo, es un error común:** los Pods `mms-ux` **no** llaman al orquestador. nginx solo sirve archivos. Quien llama a la API es **Angular ejecutándose en el navegador del cliente**, y por eso esa llamada también tiene que pasar por la única puerta, el puerto 80. (En una arquitectura con **BFF**, *Backend for Frontend*, sí sería el servidor del frontend quien llama al backend; no es este caso.)
 
 | Tramo | Quién llama | A quién | Puerto | ¿Visible desde Internet? | Lo resuelve | Lo permite (NetworkPolicy) | Balanceo |
 | --- | --- | --- | --- | --- | --- | --- | --- |

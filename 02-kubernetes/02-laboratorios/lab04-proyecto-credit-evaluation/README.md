@@ -28,7 +28,7 @@ Aquí ya no hay ejercicios sueltos: cada pieza nueva aparece **porque el sistema
                        └────────────┘  └───────────┘
 ```
 
-> Desde Internet **solo** está abierto el puerto **80** del Ingress. El 8080, el 8081 y el 5432 son **internos**. El detalle está en [ARQUITECTURA.md](ARQUITECTURA.md).
+> Desde Internet **solo** está abierto el puerto **80** del Ingress. El 8080, el 8081 y el 5432 son **internos**. El detalle está en [arquitectura.md](arquitectura.md).
 
 | Componente | Imagen | Puerto | Objetos de Kubernetes |
 | --- | --- | --- | --- |
@@ -37,7 +37,7 @@ Aquí ya no hay ejercicios sueltos: cada pieza nueva aparece **porque el sistema
 | Orquestador (API) | `edzamo13/austro-ms-orchestrator-credit-evaluation` | 8080 | ConfigMap, Deployment ×2, Service |
 | Frontend | `edzamo13/austro-mms-ux-credit-evaluation` | 80 | ConfigMap (nginx), Deployment ×2, Service, Ingress |
 
-### Diagrama 1 · Arquitectura de la solución → [ARQUITECTURA.md](ARQUITECTURA.md)
+### Diagrama 1 · Arquitectura de la solución → [arquitectura.md](arquitectura.md)
 
 El diagrama de arquitectura tiene su propio archivo para verlo **a tamaño completo**. Está en dos vistas:
 
