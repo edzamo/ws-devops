@@ -77,6 +77,10 @@ Estado: ⬜ pendiente · 🟨 en curso · ✅ hecho y revisado.
 
 EKS real, ALB real, Route 53 y ACM, Cluster Autoscaler/Karpenter, Fargate, ECS y el costo real en AWS: se estudian en la documentación y se **escriben/validan** en los labs, pero no se crean sin una cuenta real.
 
+## Referencias externas
+
+[REFERENCIAS.md](REFERENCIAS.md): análisis del repositorio del curso original (2022): qué ideas sirven y qué está desactualizado. Solo consulta.
+
 ## Relación con otras carpetas
 
 | Tema | Dónde |

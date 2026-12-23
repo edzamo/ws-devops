@@ -181,6 +181,8 @@ tofu apply
 kubectl -n credit get pods
 tofu destroy        # elimina app y namespace
 ```
+> **Opcional (mentalidad de capas):** en equipos reales la infraestructura se separa en states independientes —`red → cluster → utilidades de Kubernetes → recursos de la app`— y cada capa lee a la anterior con `terraform_remote_state`. Así un error en la app no puede destruir la red. Ver [referencias](../../REFERENCIAS.md).
+
 > **Orden recomendado (el mismo de la nube real):** red/registro → cluster → add-ons (Helm) → app. Aquí el "cluster" es Minikube; en AWS lo crearía un módulo de EKS.
 
 **Pregunta:** ¿qué ventaja tiene `helm_release` en OpenTofu frente a `helm install` a mano? (estado declarado, `plan` antes de cambiar, un solo flujo para infra y app) ¿y qué riesgo? (dos fuentes de verdad si alguien además usa `helm` directo).
