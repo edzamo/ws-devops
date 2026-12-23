@@ -6,7 +6,7 @@ Notas, laboratorios y ejemplos del camino de aprendizaje DevOps.
 |---|---|---|
 | [01-contenedores](01-contenedores/) | [Docker](01-contenedores/01-docker/) (Dockerfiles, volúmenes, redes, Compose) · [Podman](01-contenedores/02-podman/) (sin demonio, rootless, Pods) · alternativas y emuladores de nube | En curso |
 | [02-kubernetes](02-kubernetes/) | Minikube, Pods, Deployments, Services, almacenamiento, ConfigMaps/Secrets, probes, affinity, Ingress, EKS/AKS/GKE (26 temas + resumen para arquitectos) | ✅ Cerrado con Minikube (labs 01-05) · siguiente: Kubernetes en AWS |
-| [03-aws-eks](03-aws-eks/) | **Kubernetes y Docker en AWS**: 13 documentos (EKS, ECR, ALB, ECS/Fargate, Helm, RBAC, Kustomize, CI/CD) y 2 laboratorios con la app propia en la VM (Floci + Minikube) | 🟨 Documentación lista · labs pendientes |
+| [03-aws-eks](03-aws-eks/) | **Kubernetes y Docker en AWS**: 14 documentos (EKS, ECR, ALB, ECS/Fargate, Helm, RBAC, Kustomize, CI/CD) y 2 laboratorios con la app propia en la VM (Floci + Minikube) | 🟨 Documentación lista · labs pendientes |
 | [04-terraform](04-terraform/) | Terraform y OpenTofu: infraestructura como código, 3 documentos (conceptos, OpenTofu vs Terraform, multinube AWS/Azure/GCP) y práctica contra Floci y Minikube con el Lab 2 de `03-aws-eks` | 🟨 Teoría lista · falta el Lab 2 |
 | [05-devsecops-microservicios](05-devsecops-microservicios/) | **DevSecOps**: pipeline CI/CD con seguridad integrada (GitHub Actions, Jenkins, Azure DevOps, AWS) sobre `poc-credit-evaluation` (Angular + 2 Quarkus), imágenes en Docker Hub | ✅ Cerrado · siguiente: [laboratorios de `03-aws-eks`](03-aws-eks/02-laboratorios/README.md) (simulación local de AWS) |
 
