@@ -8,7 +8,7 @@
 
 ```mermaid
 flowchart LR
-    D[📖 01-documentacion<br/>14 documentos cortos] -->|cada uno dice<br/>'Practica en…'| L[🧪 02-laboratorios<br/>Lab 1 y Lab 2]
+    D[📖 01-documentacion<br/>15 documentos cortos] -->|cada uno dice<br/>'Practica en…'| L[🧪 02-laboratorios<br/>Lab 1 y Lab 2]
     L -->|'📖 Lee antes'<br/>en cada fase| D
 ```
 
@@ -38,6 +38,7 @@ Empieza por el [mapa](01-documentacion/00-mapa.md). Cada documento tiene analog�
 | 11 | [Conceptos de las prácticas en la nube](01-documentacion/11-guia-laboratorios.md) | Referencia |
 | 12 | [Clásico vs. actual (verificado dic-2026)](01-documentacion/12-clasico-vs-actual.md) | Aplica a todo |
 | 13 | [Decisiones de arquitectura: de Kubernetes a AWS](01-documentacion/13-decisiones-de-arquitectura.md) · **vivo** (crece con cada fase) | Preguntas de revisión de todas las fases |
+| 14 | [Glosario por capas](01-documentacion/14-glosario-por-capas.md) (DNS, TLS, ALB, VPC, SG, ECR, IAM, SRE…) | Consulta: léelo sin prisa |
 
 ## 🧪 02 · Laboratorios
 
@@ -56,7 +57,7 @@ Estado: ⬜ pendiente · 🟨 en curso · ✅ hecho y revisado.
 
 | Bloque | Estado |
 | --- | --- |
-| Documentación (14 documentos; el 13 es vivo) | 🟨 Escrita; falta tu lectura |
+| Documentación (15 documentos; el 13 es vivo, el 14 es glosario) | 🟨 Escrita; falta tu lectura |
 | Terraform/OpenTofu (teoría en [04-terraform](../04-terraform/README.md)) | ✅ Lista; se practica en el Lab 2 |
 | Lab 1 · F0 Checkpoint | 🟨 Credenciales y Floci ✅ (2026-12-23); falta checkpoint de Compose y `RESULTADO.md` |
 | Lab 1 · F1 Minikube | ⬜ |

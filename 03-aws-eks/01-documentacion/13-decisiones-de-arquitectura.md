@@ -6,6 +6,8 @@
 >
 > **Nivel en el centro:** este es el detalle. La cápsula de repaso rápido vive en `software-engineering` (ver [SYNC.md](../../SYNC.md#-propuestas-para-graduar-al-centro)).
 
+**¿Un término no te suena?** Ver el [glosario por capas](14-glosario-por-capas.md).
+
 **La app de referencia:** Angular (nginx) + `ms-orchestrator` (Quarkus :8080) + `ms-risk-mock` (Quarkus :8081) + PostgreSQL 16. Ver la [arquitectura en Kubernetes](../../02-kubernetes/02-laboratorios/lab04-proyecto-credit-evaluation/arquitectura.md).
 
 ---
@@ -365,6 +367,86 @@ Practicado en: Lab 1 · F0 (Compose: funciona por coincidencia en la VM) · lab 
 
 ---
 
+## 9. Recorrido de una petición: del clic al microservicio
+
+**Modelo mental corregido (Lab 1 · F0):** el pod `mms-ux` no "espeja" la app: nginx **entrega archivos** (como descargar un PDF) y el navegador los **ejecuta**. Cada clic en "Evaluar" es una petición HTTP nueva que hace el navegador con `fetch` (en Angular, `HttpClient`): el mismo protocolo que `curl`, pero con las reglas del navegador (CORS, cookies, mismo origen).
+
+```mermaid
+sequenceDiagram
+    actor C as Navegador del cliente
+    participant DNS as Route 53
+    participant ALB as ALB :443<br/>(fuera del cluster, cert ACM)
+    participant OR as Pod ms-orchestrator
+    participant RK as Pod ms-risk-mock
+    participant PG as Postgres / RDS
+    C->>DNS: ¿IP de credito.banco.com?
+    DNS-->>C: IP del ALB
+    C->>ALB: POST /v1/credit-evaluations (fetch, TLS)
+    Note over ALB: Termina TLS · regla /v1/* → pods del orquestador
+    ALB->>OR: HTTP a la IP del pod (target type: ip)
+    OR->>RK: GET http://ms-risk-mock:8081 (DNS interno)
+    RK-->>OR: score 2, deudas 1
+    OR->>PG: INSERT evaluación
+    OR-->>ALB: 200 {"finalStatus":"RECHAZADO"}
+    ALB-->>C: JSON → Angular pinta el resultado
+```
+
+### Ingress en Minikube vs en EKS
+
+| | Minikube (lab 04) | EKS con AWS Load Balancer Controller |
+| --- | --- | --- |
+| ¿Quién recibe el tráfico? | Un **pod** NGINX Ingress Controller **dentro** del cluster | Un **ALB** administrado por AWS, **fuera** del cluster (en la VPC) |
+| El objeto `Ingress` es… | La configuración que lee ese pod | La configuración que el controller **traduce** a reglas del ALB |
+| Destino | Service → pods | **Directo a las IP de los pods** (`target-type: ip`) o a los nodos (`instance`) |
+| TLS | Secret con el certificado en el cluster | Certificado de **ACM** en el ALB |
+
+### Norte-sur vs este-oeste
+
+| Tráfico | Entre | ¿Lo ve el cliente? | Se controla con |
+| --- | --- | --- | --- |
+| **Norte-sur** | Internet ↔ cluster | Sí | ALB, WAF, TLS (ACM), Route 53 |
+| **Este-oeste** | Pod ↔ pod | Nunca | Services (DNS interno), NetworkPolicies, mTLS (*service mesh*) |
+
+El navegador solo habla con el ALB. `ms-risk-mock` y Postgres **no se exponen** en el Ingress: solo el orquestador llega a ellos.
+
+### De junior a arquitecto: la misma petición
+
+| Nivel | Sabe explicar |
+| --- | --- |
+| Junior | El balanceador manda el tráfico a la app y el frontend llama a la API |
+| Semi-senior | El JS corre en el navegador; URL relativa; el Ingress enruta `/` y `/v1`; risk-mock y la BD son internos |
+| Senior | El ALB está fuera del cluster y envía a las IP de los pods; TLS con ACM; Route 53; tráfico este-oeste por DNS interno y NetworkPolicies; el *readiness* decide qué pods reciben tráfico del ALB |
+| Arquitecto | Dónde va la seguridad y el costo: WAF delante del ALB, un ALB compartido (*IngressGroup*) en vez de uno por servicio, TLS interno si la normativa lo pide, qué pasa si cae una zona de disponibilidad |
+
+<details><summary>❓ Preguntas de arquitecto</summary>
+
+1. **¿El JavaScript usa `curl` para llamar a la API?** No: usa `fetch`/`XMLHttpRequest` del navegador. Es HTTP igual que `curl`, pero el navegador aplica CORS, cookies y la política de mismo origen.
+2. **En EKS con ALB, ¿hay un pod de Ingress por el que pase el tráfico?** No: el ALB es un recurso de AWS fuera del cluster; el Ingress es solo configuración que traduce el AWS Load Balancer Controller.
+3. **¿Por qué `ms-risk-mock` no va en el Ingress?** Es tráfico este-oeste: solo lo llama el orquestador. Exponerlo agranda la superficie de ataque sin aportar nada.
+4. **Un pod del orquestador falla su readiness. ¿Qué hace el ALB?** Lo saca de su *target group* (deja de enviarle peticiones) hasta que vuelva a estar listo.
+5. **¿El ALB "abre la puerta" y deja una conexión directa del cliente al pod?** No. Es un **proxy**: hay **dos conexiones** (cliente ↔ ALB y ALB ↔ pod) y **cada petición** se evalúa por separado contra sus reglas (puerto del *listener*, dominio, ruta) y contra los *security groups* y el WAF. Lo que no coincide con una regla recibe un 404 o un rechazo; no hay un túnel "todo permitido". Analogía: el recepcionista de la sucursal lee cada ticket y te manda a la ventanilla correcta; nunca te deja pasar a los pasillos internos.
+
+</details>
+
+### Qué crea cada capa (para no mezclar Terraform con Kubernetes)
+
+| Capa | Qué | Herramienta habitual |
+| --- | --- | --- |
+| Infraestructura | VPC, subnets, EKS, node groups, ECR, IAM, RDS, Route 53, ACM | **Terraform/OpenTofu** (Lab 2) |
+| Plataforma | AWS Load Balancer Controller, External DNS, metrics-server, Karpenter | Terraform (provider `helm`) o GitOps |
+| Aplicación | Deployments, Services, Ingress, ConfigMaps, HPA | **Helm / Kustomize / GitOps** (Lab 1) |
+| Creado "solo" | El **ALB** y sus reglas | El AWS Load Balancer Controller, al leer el Ingress |
+
+<details><summary>❓ Pregunta de arquitecto</summary>
+
+**¿Se crean los pods y el ALB con Terraform?** Normalmente no. Terraform crea la infraestructura y la plataforma; la aplicación se despliega con Helm/Kustomize/GitOps, que cambian varias veces al día, y el ALB lo crea el controller a partir del Ingress. Mezclarlos ata cada despliegue de la app a un `terraform apply`, y deja *state* que se desincroniza.
+
+</details>
+
+Practicado en: Lab 1 · F0 (navegador → Compose) · Lab 1 · F5 (Ingress para ALB) · lab 04 (`extra-seguridad-red.yaml`, NetworkPolicies).
+
+---
+
 ## Registro de este documento
 
 | Fecha | Fase del lab | Qué se agregó |
@@ -372,3 +454,4 @@ Practicado en: Lab 1 · F0 (Compose: funciona por coincidencia en la VM) · lab 
 | 2026-12-23 | Lab 1 · F0 | Secciones 1-7 a partir de las preguntas de revisión del checkpoint |
 | 2026-12-23 | Lab 1 · F0 | 6b · Lockfile y cadena de suministro (hallazgo: `mms-ux` sin `package-lock.json`); evidencia de §4: `ready` incluye la BD, `live` sin checks |
 | 2026-12-23 | Lab 1 · F0 | 8 · El frontend se ejecuta en el navegador (`apiBaseUrl` absoluta vs relativa, ALB por ruta, *build once, deploy many*) |
+| 2026-12-23 | Lab 1 · F0 | 9 · Recorrido de una petición (fetch vs curl, Ingress en Minikube vs ALB en EKS, norte-sur vs este-oeste, junior→arquitecto) |

@@ -51,6 +51,7 @@ flowchart LR
 | 10 | [Helm propio, RBAC, Kustomize, Terraform y CI/CD](10-helm-rbac-kustomize-terraform-cicd.md) | Empaquetar, dar permisos, entornos, IaC, pipeline |
 | 11 | [Conceptos de las prácticas](11-guia-laboratorios.md) | Conceptos de las prácticas en la nube: ACM, cert-manager, ALB vs nginx |
 | 12 | [Forma clásica vs. actual](12-clasico-vs-actual.md) | Qué dicen los tutoriales antiguos y qué se hace hoy |
+| 14 | [Glosario por capas](14-glosario-por-capas.md) | Los términos de infraestructura de afuera hacia adentro (DNS, TLS, ALB, VPC, SG, ECR, IAM, SRE) |
 | 13 | [Decisiones de arquitectura](13-decisiones-de-arquitectura.md) | El *por qué* (identidad, contenedores, escalado, probes, secretos, imágenes) y qué se copia igual de Minikube a EKS. Documento vivo |
 
 > ⚠️ **Muchos tutoriales tienen años.** Lee el doc 12 en paralelo: IRSA→Pod Identity, `aws-auth`→Access Entries, Cluster Autoscaler→Karpenter/Auto Mode, `ingress-nginx` retirado, Bitnami movido, Helm 4.
