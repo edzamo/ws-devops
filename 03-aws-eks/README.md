@@ -59,7 +59,7 @@ Estado: ⬜ pendiente · 🟨 en curso · ✅ hecho y revisado.
 | --- | --- |
 | Documentación (15 documentos; el 13 es vivo, el 14 es glosario) | 🟨 Escrita; falta tu lectura |
 | Terraform/OpenTofu (teoría en [04-terraform](../04-terraform/README.md)) | ✅ Lista; se practica en el Lab 2 |
-| Lab 1 · F0 Checkpoint | 🟨 Credenciales y Floci ✅ (2026-12-23); falta checkpoint de Compose y `RESULTADO.md` |
+| Lab 1 · F0 Checkpoint | 🟨 Hecho en la VM (2026-12-23): perfiles + `admin-eks`, Floci 10/10, app por API y navegador. **Falta solo `RESULTADO.md`** |
 | Lab 1 · F1 Minikube | ⬜ |
 | Lab 1 · F2 ECR local + Makefile | ⬜ |
 | Lab 1 · F3 Helm | ⬜ |
