@@ -99,9 +99,20 @@ Anota el resultado en `RESULTADO.md` del laboratorio (servicio · API · nivel �
 
 ```bash
 minikube start --driver=docker --cpus=2 --memory=3072
-kubectl apply -f ~/ws-devops/02-kubernetes/02-laboratorios/lab04-proyecto-credit-evaluation/fase1-postgres.yaml
-# fase2-backends.yaml y fase3-frontend-ingress.yaml: aplícalos en orden (tus propios manifiestos del lab 04)
-kubectl -n lab04 get pods
+minikube addons enable ingress
+LAB04=~/Documents/ws-devops/02-kubernetes/02-laboratorios/lab04-proyecto-credit-evaluation
+
+# Los manifiestos no traen el Namespace ni el Secret (repo público): se crean por comando
+kubectl create namespace lab04
+kubectl create secret generic postgres-credenciales -n lab04 \
+  --from-literal=POSTGRES_DB=credit_evaluation_db \
+  --from-literal=POSTGRES_USER=austro_user \
+  --from-literal=POSTGRES_PASSWORD="$(openssl rand -base64 18)"   # aleatoria, nunca se imprime
+
+kubectl apply -f $LAB04/fase1-postgres.yaml
+kubectl apply -f $LAB04/fase2-backends.yaml
+kubectl apply -f $LAB04/fase3-frontend-ingress.yaml
+kubectl -n lab04 get pods -w      # Ctrl+C cuando estén todos Running
 ```
 Añade un ejercicio nuevo (doc 03): expón el frontend **también** como `Service type: LoadBalancer` y observa cómo Minikube lo simula:
 ```bash

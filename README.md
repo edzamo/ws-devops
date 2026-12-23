@@ -1,6 +1,14 @@
 # AWS DevOps Workspace
 
-Notas, laboratorios y ejemplos del camino de aprendizaje DevOps.
+Notas, laboratorios y ejemplos para aprender DevOps **de junior a arquitecto**: contenedores, Kubernetes, Kubernetes en AWS, infraestructura como código y DevSecOps. Todo se practica en local (Docker, Minikube y un emulador de AWS), sin cuenta en la nube, con una aplicación propia de evaluación de crédito.
+
+## Índice
+
+1. 🧭 [**Ruta de aprendizaje**](ruta-de-aprendizaje.md): si quieres aprender con ejercicios, empieza aquí. Son 22 peldaños, de contenedor a arquitecto, cada uno con su analogía de banco, la confusión típica y dónde practicar con YAML.
+2. 📁 [Contenido por carpeta](#contenido-por-carpeta)
+3. 📚 [Conceptos clave de DevSecOps](#-conceptos-clave-de-devsecops)
+
+## Contenido por carpeta
 
 | Carpeta | Tema | Estado |
 |---|---|---|
@@ -27,7 +35,5 @@ Material de estudio dentro de [05-devsecops-microservicios](05-devsecops-microse
 | **Gobernanza** | Aprobaciones, ramas → ambientes, plantilla obligatoria | [Gobernanza](05-devsecops-microservicios/devsecops-pipeline/docs/04-GOBERNANZA-Y-NUBE.md) |
 
 Glosario completo en [Arquitectura § 9](05-devsecops-microservicios/devsecops-pipeline/docs/01-ARQUITECTURA.md#9-glosario).
-
-> 🔄 Este repo se sincroniza con el centro de estudio `software-engineering`: ver [SYNC.md](SYNC.md).
 
 Cada carpeta tiene su propio `README.md` y subcarpetas `01-documentation` (apuntes) y los ejemplos correspondientes.

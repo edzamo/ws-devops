@@ -8,3 +8,6 @@ dist/
 
 # Secretos locales (Jenkins del laboratorio)
 .env
+
+# Notas internas de sincronización con el repo central (solo locales, no se publican)
+SYNC.md

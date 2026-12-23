@@ -3,10 +3,8 @@
 > 🧪 **Documento vivo.** Se alimenta de las preguntas de revisión de cada fase del [Lab 1](../02-laboratorios/lab01-credit-evaluation/README.md) y del [Lab 2](../02-laboratorios/lab02-opentofu/README.md). Cada sección termina con **preguntas de arquitecto** (respuesta en el desplegable) para autoevaluarte.
 >
 > **En una frase:** lo que aprendiste en Minikube se copia casi igual a EKS; lo que cambia es **quién eres** (IAM), **por dónde entra el tráfico** (ALB), **dónde viven imágenes, discos y secretos** (ECR, EBS, Secrets Manager).
->
-> **Nivel en el centro:** este es el detalle. La cápsula de repaso rápido vive en `software-engineering` (ver [SYNC.md](../../SYNC.md#-propuestas-para-graduar-al-centro)).
 
-**¿Un término no te suena?** Ver el [glosario por capas](14-glosario-por-capas.md).
+**¿Un término no te suena?** Ver el [glosario por capas](14-glosario-por-capas.md). **¿Quieres el camino completo, de contenedor a arquitecto?** Ver la [ruta de aprendizaje](../../ruta-de-aprendizaje.md).
 
 **La app de referencia:** Angular (nginx) + `ms-orchestrator` (Quarkus :8080) + `ms-risk-mock` (Quarkus :8081) + PostgreSQL 16. Ver la [arquitectura en Kubernetes](../../02-kubernetes/02-laboratorios/lab04-proyecto-credit-evaluation/arquitectura.md).
 
@@ -191,9 +189,55 @@ flowchart LR
 | Kubernetes | `Secret` creado con `kubectl`, nunca en Git | base64 no cifra: activa cifrado en reposo (KMS) y RBAC |
 | AWS | Secrets Manager (o SSM Parameter Store) | Rotación centralizada; el Pod lee con su rol, sin claves |
 
+### Dónde vive un Secret de Kubernetes
+
+```text
+kubectl ──▶ API server (la puerta de Kubernetes) ──▶ etcd (su base de datos interna)
+            "Secret" es un TIPO de objeto,           ahí se guarda junto a Pods,
+             como Pod, Service o ConfigMap           Services, ConfigMaps…
+```
+
+No existe un "API secret": el Secret es un **objeto** de la API, igual que un ConfigMap. La diferencia está en el trato: el Secret admite cifrado en reposo y RBAC propio; el **ConfigMap es para configuración no sensible** (URLs, *flags*) y nunca debe llevar claves.
+
+### Codificar ≠ cifrar ≠ hashear
+
+En español **cifrar = encriptar** (son sinónimos). base64 **no es ninguno de los dos**: es una *codificación*.
+
+| Operación | ¿Necesita llave? | ¿Se revierte? | Ejemplos | 🏦 Banco |
+| --- | --- | --- | --- | --- |
+| **Codificar** | No | Sí, **cualquiera** (`base64 -d`) | base64, URL-encoding, hex | Escribir el número de cuenta en letras: parece otro, pero cualquiera lo lee |
+| **Cifrar** (simétrico) | Sí, una sola llave | Solo con la llave | **AES-256** (KMS, discos EBS/RDS, etcd) | Sobre con candado; la misma llave abre y cierra |
+| **Cifrar** (asimétrico) | Par de llaves pública/privada | Solo con la privada | **RSA**, ECDSA (TLS, firmas, SSH) | Buzón: todos depositan (pública), solo el banco abre (privada) |
+| **Hashear** | No | **No**, es de una vía | **bcrypt / Argon2** (contraseñas), SHA-256 (digest de imagen) | La huella dactilar: identifica, pero no reconstruye a la persona |
+
+Comprobación en el lab (con el usuario, nunca con la contraseña):
+
+```bash
+kubectl -n lab04 get secret postgres-credenciales -o jsonpath='{.data.POSTGRES_USER}' | base64 -d; echo
+# → austro_user   (revertido sin llave)
+```
+
+**Otro detalle del lab:** `openssl rand -base64 18` **genera** 18 bytes aleatorios (la clave nueva) y solo los *muestra* en base64 para que sean imprimibles. No "esconde" una clave existente; Kubernetes no genera contraseñas, guarda lo que le envías.
+
+### Las tres capas de protección (complementarias)
+
+| Capa | Riesgo que cubre | En EKS / AWS |
+| --- | --- | --- |
+| **RBAC** | Quién puede pedir el Secret a la API | Roles de K8s + Access Entries (Lab 1 · F7) |
+| **Cifrado en reposo (KMS)** | Que una copia robada del disco de etcd no sirva | *Envelope encryption* de Secrets con una llave KMS |
+| **Gestor externo** | Que el secreto no nazca en el cluster ni en Git, y que rote | Secrets Manager + External Secrets Operator + Pod Identity |
+
+⚠️ KMS cifra **en disco**, pero la API entrega el Secret **descifrado** a quien tenga permiso. Sin RBAC, KMS no te salva. 🏦 RBAC = quién tiene la llave de la bóveda · KMS = si se roban la bóveda, solo se llevan metal · Secrets Manager = las claves maestras están en la central y se cambian periódicamente.
+
+**Cada nube tiene su baúl:** AWS Secrets Manager / SSM Parameter Store · Azure Key Vault · GCP Secret Manager · HashiCorp Vault (cualquier nube y on-premise). Para guardar secretos *cifrados en Git* (GitOps): SOPS o Sealed Secrets.
+
 <details><summary>❓ Preguntas de arquitecto</summary>
 
 1. **¿Basta con un `Secret` de Kubernetes en un banco?** No: hay que cifrarlo en reposo (KMS), restringirlo con RBAC y, mejor, tomarlo de Secrets Manager para rotarlo y auditarlo en un solo lugar.
+2. **¿base64 es cifrado?** No, es codificación: se revierte sin llave. Cifrar exige una llave (AES, RSA).
+3. **¿Puedo poner la contraseña de la BD en un ConfigMap?** No: el ConfigMap no tiene cifrado en reposo ni el RBAC específico de los Secrets, y suele imprimirse en logs y `describe`.
+4. **Si tengo KMS activado, ¿quien hace `kubectl get secret` ve la clave?** Sí, si RBAC se lo permite: KMS protege el disco, no la API.
+5. **¿Solo `get secrets` da acceso a las claves?** No: quien puede `create pods` en el namespace puede montar cualquier Secret de ese namespace en su pod y leerlo. RBAC debe tratar ambos permisos como sensibles.
 
 </details>
 
@@ -447,6 +491,65 @@ Practicado en: Lab 1 · F0 (navegador → Compose) · Lab 1 · F5 (Ingress para 
 
 ---
 
+## 10. La base de datos en producción: de un pod a RDS
+
+En el lab Postgres corre como **StatefulSet** (nombre fijo `postgres-0`, disco propio por PVC). Sirve para una POC; en un banco no.
+
+### Stateless vs stateful
+
+| | Stateless (sin estado) | Stateful (con estado) |
+| --- | --- | --- |
+| Ejemplos | `mms-ux`, `ms-orchestrator`, `ms-risk-mock` | **PostgreSQL** |
+| Objeto K8s | Deployment | StatefulSet + PVC |
+| Escalar | `replicas: N`, cualquiera atiende | **No** con `replicas: 3`: serían 3 bases distintas |
+| 🏦 Banco | Cajeros: cualquiera atiende a cualquier cliente | El **libro mayor**: hay uno solo oficial |
+
+### Cómo tener varias copias sin dos "verdades": primaria + réplicas
+
+```mermaid
+flowchart LR
+    APP[ms-orchestrator] -->|escribe y lee| P[(PRIMARIA<br/>zona A)]
+    P -->|replicación síncrona| S[(STANDBY<br/>zona B)]
+    P -.replicación asíncrona.-> R[(Réplica de lectura<br/>reportes)]
+    APP -.solo lecturas.-> R
+    S -.failover: se promueve si cae la primaria.-> P
+```
+
+- **Una sola instancia escribe** (la primaria), así no hay dos verdades.
+- La **standby** recibe cada cambio de forma **síncrona**: la transacción no se confirma hasta estar en las dos zonas, así que no se pierde un depósito (RPO ≈ 0).
+- Si la primaria cae: **failover**, la standby pasa a primaria (RTO de 1-2 minutos en RDS Multi-AZ).
+- 🏦 Un libro mayor oficial + una copia notariada al instante en otra ciudad. Nadie escribe en la copia salvo que el original se queme.
+
+### Las tres opciones reales
+
+| Opción | Qué es | Cuándo |
+| --- | --- | --- |
+| **Base gestionada: RDS / Aurora** | AWS opera discos, respaldos, parches y **Multi-AZ** | **El estándar en la nube** |
+| **On-premise** | Servidores físicos del banco (Oracle, DB2, SQL Server) con equipo de DBA | *Core* bancario; EKS llega por VPN o Direct Connect |
+| **Operador en Kubernetes** (CloudNativePG, Crunchy) | Postgres en pods; el operador gestiona primaria, réplicas y respaldos | Equipos muy maduros en K8s; poco común en banca para datos críticos |
+
+### Cómo se protege (RDS)
+
+- **Red:** subred **privada** de la VPC, sin IP pública.
+- **Security Group:** el puerto 5432 solo acepta conexiones desde el SG de los nodos/pods de EKS.
+- **Credenciales:** Secrets Manager con **rotación automática**, o **IAM database authentication** (sin contraseña).
+- **Cifrado:** disco con KMS (AES-256) y conexión con TLS.
+
+**Qué cambia en la app al migrar:** casi nada. Se elimina el StatefulSet y la URL pasa de `postgres.lab04.svc.cluster.local` a `<id>.us-east-1.rds.amazonaws.com`. Por eso la URL va en un ConfigMap y no en el código. RDS no está entre los servicios reales de Floci: en el Lab 2 se puede **declarar** con OpenTofu para ver el código.
+
+<details><summary>❓ Preguntas de arquitecto</summary>
+
+1. **¿Por qué Postgres es StatefulSet y no Deployment?** No es por "tener una sola réplica" (un StatefulSet puede tener varias): es porque necesita **identidad estable** (`postgres-0`), **un disco propio** que lo acompaña (PVC por `volumeClaimTemplates`) y **orden** al arrancar/parar. Un Deployment trata los pods como intercambiables: en un *rolling update* crea el nuevo antes de matar el viejo, y dos Postgres sobre el mismo disco corrompen datos o se quedan atascados.
+2. **¿Cómo tengo alta disponibilidad de la base sin dos verdades?** Primaria única que escribe + standby síncrona en otra zona con failover (RDS Multi-AZ).
+3. **¿Réplica de lectura = alta disponibilidad?** No: es asíncrona y sirve para descargar lecturas; la HA la da la standby síncrona.
+4. **¿Cómo se aísla la base en AWS?** Subred privada, SG que solo admite al cluster, credenciales rotadas en Secrets Manager o IAM auth, cifrado KMS + TLS.
+
+</details>
+
+Practicado en: lab 04 (`fase1-postgres.yaml`: StatefulSet + PVC `datos-postgres-0`) · Lab 1 · F1 (el orquestador se reinició hasta que la base estuvo lista: K8s no ordena el arranque, reintenta hasta converger).
+
+---
+
 ## Registro de este documento
 
 | Fecha | Fase del lab | Qué se agregó |
@@ -455,3 +558,5 @@ Practicado en: Lab 1 · F0 (navegador → Compose) · Lab 1 · F5 (Ingress para 
 | 2026-12-23 | Lab 1 · F0 | 6b · Lockfile y cadena de suministro (hallazgo: `mms-ux` sin `package-lock.json`); evidencia de §4: `ready` incluye la BD, `live` sin checks |
 | 2026-12-23 | Lab 1 · F0 | 8 · El frontend se ejecuta en el navegador (`apiBaseUrl` absoluta vs relativa, ALB por ruta, *build once, deploy many*) |
 | 2026-12-23 | Lab 1 · F0 | 9 · Recorrido de una petición (fetch vs curl, Ingress en Minikube vs ALB en EKS, norte-sur vs este-oeste, junior→arquitecto) |
+| 2026-12-23 | Lab 1 · F1 | §5 ampliado: dónde vive un Secret (API server → etcd), codificar ≠ cifrar ≠ hashear, capas RBAC + KMS + gestor externo, baúl de cada nube · §10 Base de datos en producción (stateless vs stateful, primaria/standby, RDS Multi-AZ, opciones y protección) |
+| 2026-12-23 | Lab 1 · F1 | §5 P5 (`create pods` ⇒ leer Secrets) · §10 P1 reescrita: StatefulSet por identidad, disco y orden, no por número de réplicas |
