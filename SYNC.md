@@ -12,8 +12,8 @@ La revisión la hace el agente `sincronizar-devops` desde `software-engineering`
 | [01-contenedores/01-docker](01-contenedores/01-docker/) | `05-plataforma/devops/README.md` §1 | ✅ |
 | [01-contenedores/02-podman](01-contenedores/02-podman/) | `05-plataforma/devops/README.md` §1 | ✅ |
 | [02-kubernetes](02-kubernetes/) (26 apuntes, labs 01-05) | `05-plataforma/devops/README.md` §2 | ✅ Cerrado con Minikube |
-| [03-terraform](03-terraform/) (Terraform y OpenTofu) | `05-plataforma/devops/README.md` §4 (párrafo IaC) | Pendiente |
-| [04-aws-eks](04-aws-eks/) (revisión del curso, AWS vs Azure) | `05-plataforma/cloud/` (aws, azure) | 🟨 En revisión |
+| [03-aws-eks](03-aws-eks/) (documentación + 2 labs en Floci/Minikube) | `05-plataforma/cloud/` (aws, azure) | 🟨 Docs listas, labs pendientes |
+| [04-terraform](04-terraform/) (Terraform y OpenTofu, multinube) | `05-plataforma/devops/README.md` §4 (párrafo IaC) | 🟨 Teoría lista · falta Lab 2 |
 | [05-devsecops-microservicios](05-devsecops-microservicios/) | `05-plataforma/devops/README.md` §3-§4 | ✅ Cerrado |
 
 ## Cuándo actualizar este archivo
