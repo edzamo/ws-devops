@@ -61,32 +61,37 @@ docker compose down
 | ¿Qué reemplaza el `healthcheck` de Compose en Kubernetes? | `readinessProbe` y `livenessProbe` sobre `/q/health` |
 | ¿Dónde estaba `DB_PASSWORD` en Compose y dónde va en K8s? | Texto plano en `docker-compose.yml` → `Secret` |
 
+### Credenciales falsas: perfiles `floci` y `floci-admin`
+
+Sigue la [sección 4 del doc 01](../../01-documentacion/01-preparar-entorno-aws.md#4-variante-local-el-mismo-flujo-contra-floci-sin-cuenta): levantar Floci con `~/lab-aws/compose.yaml` (versión fija, no `latest`), perfil `floci` (`test/test` = root), usuario IAM `admin-eks` y perfil `floci-admin`.
+
+**✅ Funcionó si:** `AWS_PROFILE=floci-admin aws sts get-caller-identity` devuelve un `Arn` que termina en `user/admin-eks`.
+
 ### Medir qué soporta Floci (5 minutos, una sola vez)
 
+Con el perfil ya apuntando al emulador no hace falta `--endpoint-url` en cada comando:
+
 ```bash
-docker run -d --name floci -p 4566:4566 floci/floci:latest   # si no está corriendo
-export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION=us-east-1
-EP=http://localhost:4566
-aws --endpoint-url $EP sts get-caller-identity        # tu "identidad" falsa
-for svc in s3 sqs sns iam ecr eks elbv2 route53 acm secretsmanager; do
-  printf "%-15s" $svc
-  case $svc in
-    s3) aws --endpoint-url $EP s3 ls >/dev/null 2>&1 ;;
-    sqs) aws --endpoint-url $EP sqs list-queues >/dev/null 2>&1 ;;
-    sns) aws --endpoint-url $EP sns list-topics >/dev/null 2>&1 ;;
-    iam) aws --endpoint-url $EP iam list-roles >/dev/null 2>&1 ;;
-    ecr) aws --endpoint-url $EP ecr describe-repositories >/dev/null 2>&1 ;;
-    eks) aws --endpoint-url $EP eks list-clusters >/dev/null 2>&1 ;;
-    elbv2) aws --endpoint-url $EP elbv2 describe-load-balancers >/dev/null 2>&1 ;;
-    route53) aws --endpoint-url $EP route53 list-hosted-zones >/dev/null 2>&1 ;;
-    acm) aws --endpoint-url $EP acm list-certificates >/dev/null 2>&1 ;;
-    secretsmanager) aws --endpoint-url $EP secretsmanager list-secrets >/dev/null 2>&1 ;;
-  esac && echo "✅" || echo "❌ (plan B / conceptual)"
+export AWS_PROFILE=floci-admin
+for svc in "s3 ls" "sqs list-queues" "sns list-topics" "iam list-roles" \
+           "ecr describe-repositories" "eks list-clusters" \
+           "elbv2 describe-load-balancers" "route53 list-hosted-zones" \
+           "acm list-certificates" "secretsmanager list-secrets"; do
+  printf "%-32s" "$svc"; aws $svc >/dev/null 2>&1 && echo "✅" || echo "❌ (plan B / conceptual)"
 done
 ```
-Anota el resultado en una tabla propia (`RESULTADO.md` del laboratorio): decide qué fases usan Floci y cuáles usan el plan B. Revisa el README oficial de Floci por si cambió el puerto o las variables.
 
-**✅ Funcionó si:** el stack levanta, ambos `/q/health` responden `UP` y tienes tu tabla de soporte de Floci.
+Un ✅ solo prueba que **la API responde a un listado**, no que el servicio funcione de punta a punta. Clasifica cada uno (ver el [informe de la VM](../informe-vm-ubuntu.md#2-alcance-de-floci-por-servicio)):
+
+| Nivel | Servicios (Floci 2.7.0) | Significa |
+| --- | --- | --- |
+| Real | S3, SQS, SNS, ECR, EKS (k3s) | Guarda datos, recibe imágenes, levanta pods |
+| Solo control | ELBv2, Route 53, ACM, Secrets Manager | Crea el registro; no pasa tráfico, no resuelve DNS, no sirve TLS |
+| Parcial | IAM | Crea usuarios y políticas; no siempre las hace cumplir como AWS |
+
+Anota el resultado en `RESULTADO.md` del laboratorio (servicio · API · nivel · fase que lo usa · plan B). Revisa el README oficial de Floci por si cambió el puerto o las variables.
+
+**✅ Funcionó si:** el stack levanta, ambos `/q/health` responden `UP`, `floci-admin` es `user/admin-eks` y tienes tu tabla de soporte de Floci.
 
 ---
 

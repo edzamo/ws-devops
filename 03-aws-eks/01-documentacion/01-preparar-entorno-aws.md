@@ -71,6 +71,69 @@ Devuelve `UserId`, `Account` y `Arn`. El `Arn` debe terminar en `user/admin-eks`
 
 ---
 
+## 4. Variante local: el mismo flujo contra Floci (sin cuenta)
+
+En la VM no hay cuenta real: **Floci** imita la API de AWS en `http://localhost:4566`. El flujo es el mismo de la sección 1, con una diferencia clave: hay que decirle a la CLI **a dónde** enviar las peticiones (`endpoint_url`). Sin eso, la CLI va a Amazon real.
+
+```mermaid
+sequenceDiagram
+    actor Tú
+    participant CLI as AWS CLI<br/>(perfil floci / floci-admin)
+    participant F as Floci :4566<br/>(IAM y STS emulados)
+    Tú->>F: docker compose up -d (~/lab-aws)
+    Tú->>CLI: perfil "floci" = test/test + endpoint_url
+    CLI->>F: sts get-caller-identity
+    F-->>Tú: Arn ...:root ⚠️ (llave maestra)
+    Tú->>CLI: iam create-user admin-eks + AdministratorAccess
+    CLI->>F: iam create-access-key
+    F-->>Tú: AccessKeyId + SecretAccessKey (falsas)
+    Tú->>CLI: perfil "floci-admin" con esas claves
+    CLI->>F: sts get-caller-identity
+    F-->>Tú: Arn ...:user/admin-eks ✅
+```
+
+```sh
+# 1. Levantar el emulador (compose con versión fija, fuera del repo)
+cd ~/lab-aws && docker compose up -d
+
+# 2. Perfil "floci": credenciales de prueba + endpoint del emulador
+aws configure set aws_access_key_id test --profile floci
+aws configure set aws_secret_access_key test --profile floci
+aws configure set region us-east-1 --profile floci
+aws configure set output json --profile floci
+aws configure set endpoint_url http://localhost:4566 --profile floci
+export AWS_PROFILE=floci
+aws sts get-caller-identity        # Arn ...:root → en AWS real, señal de alarma
+
+# 3. Usuario de trabajo (no root), igual que en la sección 1
+aws iam create-user --user-name admin-eks
+aws iam attach-user-policy --user-name admin-eks \
+  --policy-arn arn:aws:iam::aws:policy/AdministratorAccess
+aws iam create-access-key --user-name admin-eks   # copia AccessKeyId y SecretAccessKey
+
+# 4. Perfil "floci-admin" con esas claves (reemplaza los valores, sin < >)
+aws configure set aws_access_key_id AKIA...EJEMPLO --profile floci-admin
+aws configure set aws_secret_access_key 'secreto-con-símbolos' --profile floci-admin
+aws configure set region us-east-1 --profile floci-admin
+aws configure set output json --profile floci-admin
+aws configure set endpoint_url http://localhost:4566 --profile floci-admin
+export AWS_PROFILE=floci-admin
+aws sts get-caller-identity        # Arn ...:user/admin-eks ✅
+```
+
+| Concepto | Qué es | Dónde vive |
+| --- | --- | --- |
+| **Perfil** | Un juego con nombre de credenciales + región + endpoint | `~/.aws/credentials` (claves) y `~/.aws/config` (región, salida, endpoint) |
+| `AWS_PROFILE` | Qué perfil usa la terminal actual | Variable de entorno; **solo dura en esa terminal** (no la pongas en `~/.bashrc`) |
+| `endpoint_url` | A qué servidor van las peticiones | Lo **único** que distingue Floci de AWS real |
+| `default` | El perfil que se usa si no eliges otro | Déjalo limpio (`us-east-1`, `json`) para el día que uses una cuenta real |
+
+> ⚠️ **Floci guarda el estado en memoria.** Si lo reinicias (`docker compose down`, reinicio de la VM), `admin-eks` desaparece y `floci-admin` da `InvalidClientTokenId`: repite los pasos 3 y 4. Los perfiles en `~/.aws/` sí sobreviven.
+>
+> 🏦 **En un banco:** un perfil por ambiente (`dev`, `qa`, `prod`) y `aws sts get-caller-identity` antes de cualquier operación destructiva. Una clave real pegada en un chat, ticket o log se considera **filtrada**: se desactiva (`aws iam update-access-key --status Inactive`) y se rota. Mejor aún: credenciales temporales (SSO, `aws login`, roles) en vez de claves fijas.
+
+---
+
 ## 🧪 Ejercicio 1 — Entorno listo
 
 1. Crea el usuario IAM con consola + acceso programático y `AdministratorAccess`.
@@ -87,3 +150,8 @@ Devuelve `UserId`, `Account` y `Arn`. El `Arn` debe terminar en `user/admin-eks`
 | `Unable to locate credentials` | No ejecutaste `aws configure` | Hazlo, o exporta `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` |
 | `InvalidClientTokenId` | Clave mal copiada | Vuelve a configurar |
 | No ves tus recursos en la consola | Región distinta | Cambia arriba a la región de trabajo |
+| `Could not connect to the endpoint URL: "https://sts.ec.amazonaws.com/"` | Región inventada (`ec`) y sin `endpoint_url`: la CLI arma una URL de AWS real que no existe | Región válida (`us-east-1`) y, para Floci, `endpoint_url http://localhost:4566` (sección 4) |
+| Salida rara o error de formato | `output` con valor no válido | Solo `json`, `text`, `table`, `yaml`, `yaml-stream` |
+| `No such file or directory` al configurar una clave | Copiaste el marcador `<AccessKeyId>` tal cual: bash lee `<` como "entrada desde archivo" | Reemplaza el marcador completo por el valor, sin `< >` |
+| `Arn` termina en `:root` | Estás con la llave maestra (en Floci, `test/test` = root) | Crea el usuario de trabajo y su perfil (sección 4, pasos 3-4) |
+| `Could not connect ... localhost:4566` | Floci apagado | `cd ~/lab-aws && docker compose up -d` |

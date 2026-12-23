@@ -87,6 +87,8 @@ flowchart LR
 
 Mínimo recomendado: 2 CPU, 4 GB de RAM libres, 20 GB de disco. Si no alcanza para Floci y Minikube a la vez, alterna: apaga uno mientras usas el otro.
 
+Estado real de esta VM (versiones, alcance de Floci, cómo levantar/apagar, problemas resueltos y retiro del disco temporal): [informe-vm-ubuntu.md](informe-vm-ubuntu.md).
+
 ## 7. Cómo arrancar
 
 1. Abre Claude Code en la VM (rama `feature/revision-aws`) y usa el [prompt de ejecución](PROMPT-ejecutar-laboratorios.md): te guía como tutor, fase por fase.
